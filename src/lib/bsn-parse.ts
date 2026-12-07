@@ -159,6 +159,40 @@ export function parseBsnRoster(html: string): BsnRosterEntry[] {
   });
 }
 
+export type BsnRecord = {
+  w: number;
+  l: number;
+  home: { w: number; l: number } | null;
+  away: { w: number; l: number } | null;
+  /** The team's group and place in it, as BSN shows them (e.g. "Grupo B", "4to"). */
+  group: { name: string; place: string } | null;
+};
+
+/**
+ * The team page's record strip (/equipos/pon): "Récord 15-19 · Grupo B 4to · En casa 10-7 · De visita 5-12".
+ * Read from the rendered <dt>/<dd> pairs. Null without an overall record.
+ */
+export function parseBsnRecord(html: string): BsnRecord | null {
+  const pairs = new Map<string, string>();
+  for (const m of html.matchAll(/<dt\b[^>]*>([^<]+)<\/dt>\s*<dd\b[^>]*>([^<]+)<\/dd>/g)) {
+    const key = m[1].trim().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    if (!pairs.has(key)) pairs.set(key, m[2].trim());
+  }
+  const wl = (v: string | undefined) => {
+    const m = v?.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+    return m ? { w: Number(m[1]), l: Number(m[2]) } : null;
+  };
+  const overall = wl(pairs.get("record"));
+  if (!overall) return null;
+  const groupKey = [...pairs.keys()].find((k) => /^grupo\s+\S+$/.test(k));
+  return {
+    ...overall,
+    home: wl(pairs.get("en casa")),
+    away: wl(pairs.get("de visita")),
+    group: groupKey ? { name: `Grupo ${groupKey.split(/\s+/)[1].toUpperCase()}`, place: pairs.get(groupKey)! } : null,
+  };
+}
+
 /** The franchise page's latest season line: year and games played (from its "W–L" record). */
 export function parseBsnTeamSeason(html: string): { year: number; games: number } | null {
   const text = rscText(html);
@@ -467,4 +501,107 @@ export function gameLeaders(team: BsnGameTeam): GameLeader[] {
     const best = team.players.reduce<BsnGamePlayer | null>((a, p) => (p.line[key] > (a?.line[key] ?? 0) ? p : a), null);
     return best ? [{ key, player: best }] : [];
   });
+}
+
+// ── Season stats from BSN's GraphQL API (the "Estadísticas" tab of bsnpr.com/equipos/pon) ──
+
+/** Team per-game numbers for the season; percentages are 0–100 with one decimal (50.1 = 50.1%). */
+export type BsnTeamSeasonStats = {
+  ppg: number | null;
+  rpg: number | null;
+  apg: number | null;
+  spg: number | null;
+  bpg: number | null;
+  tov: number | null;
+  fgPct: number | null;
+  tpPct: number | null;
+  ftPct: number | null;
+  paint: number | null;
+  secondChance: number | null;
+  bench: number | null;
+};
+
+/** One player's season with the Leones (games played for the team only; traded players included). */
+export type BsnPlayerLine = {
+  id: string;
+  name: string;
+  number: number | null;
+  photo: string | null;
+  games: number;
+  mpg: number | null;
+  ppg: number | null;
+  rpg: number | null;
+  apg: number | null;
+  spg: number | null;
+  bpg: number | null;
+  fgPct: number | null;
+  tpPct: number | null;
+  ftPct: number | null;
+};
+
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const tenth = (v: unknown) => {
+  const n = num(v);
+  return n == null ? null : Math.round(n * 10) / 10;
+};
+/** BSN sends shares (0.500657); we show percentages (50.1). */
+const percent = (v: unknown) => {
+  const n = num(v);
+  return n == null ? null : Math.round(n * 1000) / 10;
+};
+const field = (o: unknown, key: string): unknown => (o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined);
+
+/** `getTeamStats` response → team per-game numbers. Null when the response has no season stats. */
+export function parseBsnTeamSeasonStats(json: unknown): BsnTeamSeasonStats | null {
+  const s = field(field(field(json, "data"), "team"), "seasonStats");
+  if (!s || typeof s !== "object") return null;
+  return {
+    ppg: tenth(field(s, "pointsAverage")),
+    rpg: tenth(field(s, "reboundsTotalAverage")),
+    apg: tenth(field(s, "assistsAverage")),
+    spg: tenth(field(s, "stealsAverage")),
+    bpg: tenth(field(s, "blocksAverage")),
+    tov: tenth(field(s, "turnoversAverage")),
+    fgPct: percent(field(s, "fieldGoalsPercentage")),
+    tpPct: percent(field(s, "threePointersPercentage")),
+    ftPct: percent(field(s, "freeThrowsPercentage")),
+    paint: tenth(field(s, "pointsInThePaintAverage")),
+    secondChance: tenth(field(s, "pointsSecondChanceAverage")),
+    bench: tenth(field(s, "pointsFromBenchAverage")),
+  };
+}
+
+/** `teamPlayersStatsConnection` response → one line per player who played, best scorer first. */
+export function parseBsnPlayerLines(json: unknown): BsnPlayerLine[] {
+  const edges = field(field(field(json, "data"), "teamPlayersStatsConnection"), "edges");
+  if (!Array.isArray(edges)) return [];
+  const lines = edges.flatMap((edge): BsnPlayerLine[] => {
+    const node = field(edge, "node");
+    const s = field(node, "stats");
+    const id = bsnIdFrom(String(field(node, "providerId") ?? ""));
+    const name = field(node, "name");
+    const games = num(field(s, "games")) ?? 0;
+    if (!id || typeof name !== "string" || !games) return [];
+    const minutes = num(field(s, "minutes"));
+    const jersey = Number.parseInt(String(field(field(node, "seasonRoster"), "jerseyNumber") ?? ""), 10);
+    return [
+      {
+        id,
+        name,
+        number: Number.isFinite(jersey) ? jersey : null,
+        photo: bsnPhoto(field(node, "avatarUrl") as string | null),
+        games,
+        mpg: minutes == null ? null : Math.round((minutes / games) * 10) / 10,
+        ppg: tenth(field(s, "pointsAvg")),
+        rpg: tenth(field(s, "reboundsTotalAvg")),
+        apg: tenth(field(s, "assistsAvg")),
+        spg: tenth(field(s, "stealsAvg")),
+        bpg: tenth(field(s, "blocksAvg")),
+        fgPct: percent(field(s, "fieldGoalsPercentage")),
+        tpPct: percent(field(s, "threePointersPercentage")),
+        ftPct: percent(field(s, "freeThrowsPercentage")),
+      },
+    ];
+  });
+  return lines.sort((a, b) => (b.ppg ?? -1) - (a.ppg ?? -1));
 }

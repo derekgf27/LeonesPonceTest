@@ -180,6 +180,13 @@ export function ProductArchCard({ product, source }: { product: Product; source:
 /* ---------- Standings ---------- */
 
 /** Compact ruled standings table with the Leones row inked. */
+/** Win percentage as BSN prints it: ".441", "1.000". */
+export function winPct(w: number, l: number) {
+  if (w + l === 0) return "—";
+  const p = (w / (w + l)).toFixed(3);
+  return p.startsWith("0") ? p.slice(1) : p;
+}
+
 export function RuledStandings({ table, caption }: { table: StandingsTable; caption?: boolean }) {
   return (
     <div className="overflow-x-auto">
@@ -193,7 +200,9 @@ export function RuledStandings({ table, caption }: { table: StandingsTable; capt
             <th scope="col" className="py-2.5 pr-2"><T k="team" /></th>
             <th scope="col" className="w-12 py-2.5 text-right"><T k="wins" /></th>
             <th scope="col" className="w-12 py-2.5 text-right"><T k="losses" /></th>
-            <th scope="col" className="w-14 py-2.5 pr-2 text-right"><T k="diff" /></th>
+            <th scope="col" className="w-16 py-2.5 pr-2 text-right">
+              <abbr title="Porcentaje de victorias" className="no-underline">%</abbr>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -217,7 +226,7 @@ export function RuledStandings({ table, caption }: { table: StandingsTable; capt
                 </th>
                 <td className="py-2.5 text-right font-display text-xl">{row.w}</td>
                 <td className="py-2.5 text-right font-display text-xl">{row.l}</td>
-                <td className="py-2.5 pr-2 text-right font-display text-xl">{row.diff > 0 ? `+${row.diff}` : row.diff}</td>
+                <td className="py-2.5 pr-2 text-right font-display text-xl">{winPct(row.w, row.l)}</td>
               </tr>
             );
           })}

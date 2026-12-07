@@ -6,13 +6,11 @@ import { RuledStandings } from "@/components/ciudad/cards";
 import { CiudadHeading } from "@/components/ciudad/parts";
 import { LocalDate, T, Tx } from "@/components/ciudad/T";
 import { TeamLogo } from "@/components/ui/TeamLogo";
-import { gameResult, leonesTable } from "@/lib/ciudad";
-import type { Game, StandingsTable } from "@/lib/types";
+import { leonesTable } from "@/lib/ciudad";
+import type { LastGame, StandingsTable } from "@/lib/types";
 
-function ResultStamp({ game, size = "sm" }: { game: Game; size?: "sm" | "lg" }) {
-  const result = gameResult(game);
-  if (!result) return null;
-  const win = result === "W";
+function ResultStamp({ game, size = "sm" }: { game: LastGame; size?: "sm" | "lg" }) {
+  const win = game.result === "W";
   return (
     <span
       className={clsx(
@@ -27,21 +25,26 @@ function ResultStamp({ game, size = "sm" }: { game: Game; size?: "sm" | "lg" }) 
   );
 }
 
+/**
+ * Home scoreboard: last result, record, recent results and the Leones standings table.
+ * Results are the same ones as the hero box: BSN box scores, or the Panel's scores if BSN has none.
+ */
 export function CiudadScoreboard({
-  last,
+  results,
   record,
-  recent,
   standings,
   pastSeason = null,
 }: {
-  last: Game | null;
+  /** Newest first. */
+  results: LastGame[];
   record: { w: number; l: number };
-  recent: Game[];
   standings: StandingsTable[];
   /** In the offseason, the season these numbers belong to: every label then says it's last season. */
   pastSeason?: number | null;
 }) {
   const past = pastSeason != null;
+  const last = results[0] ?? null;
+  const recent = results;
   const table = leonesTable(standings);
   const hasResults = Boolean(last) || recent.length > 0;
   if (!hasResults && !table) return null;
@@ -80,14 +83,14 @@ export function CiudadScoreboard({
                     Leones
                   </p>
                   <p className="text-right font-display text-[clamp(3.5rem,9vw,6rem)] leading-[0.85] tabular-nums">
-                    {last.leonesScore}
+                    {last.us}
                   </p>
                   <p className="flex min-w-0 items-center gap-3 font-wordmark text-2xl text-ink/80 uppercase">
                     <TeamLogo team={last.opponent} size={44} className="ring-1 ring-ink/20" />
                     <span className="truncate">{last.opponent.name}</span>
                   </p>
                   <p className="text-right font-display text-[clamp(3.5rem,9vw,6rem)] leading-[0.85] text-ink/75 tabular-nums">
-                    {last.opponentScore}
+                    {last.them}
                   </p>
                 </div>
 
@@ -101,9 +104,17 @@ export function CiudadScoreboard({
                   </p>
                   <ResultStamp game={last} size="lg" />
                 </div>
-                {last.recapSlug ? (
+                {last.boxHref ? (
                   <Link
-                    href={`/noticias/${last.recapSlug}`}
+                    href={last.boxHref}
+                    className="mt-2 mr-6 inline-flex min-h-11 items-center gap-2 text-sm font-bold tracking-[0.14em] uppercase underline-offset-4 hover:underline"
+                  >
+                    <Tx es="Box score completo" en="Full box score" /> <ArrowIcon className="size-4" />
+                  </Link>
+                ) : null}
+                {last.recapHref ? (
+                  <Link
+                    href={last.recapHref}
                     className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-bold tracking-[0.14em] uppercase underline-offset-4 hover:underline"
                   >
                     <T k="recap" /> <ArrowIcon className="size-4" />
@@ -136,11 +147,11 @@ export function CiudadScoreboard({
                   </p>
                   <ol className="flex flex-wrap gap-2">
                     {recent.map((g) => (
-                      <li key={g.id} className="flex flex-col items-center gap-1">
+                      <li key={g.date} className="flex flex-col items-center gap-1">
                         <ResultStamp game={g} />
                         <span className="text-xs font-bold tracking-wide text-ink/75 tabular-nums">
                           <span className="sr-only">{g.opponent.name} </span>
-                          {g.leonesScore}–{g.opponentScore}
+                          {g.us}–{g.them}
                         </span>
                       </li>
                     ))}

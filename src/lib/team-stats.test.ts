@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { Game, Player } from "@/lib/types";
 import { teamLeaders, teamStats } from "./team-stats";
 
-const game = (date: string, us: number | null, them: number | null, home = true): Game => ({
+const game = (
+  date: string,
+  us: number | null,
+  them: number | null,
+  home = true,
+): Game => ({
   id: date,
   date,
   opponent: { slug: "x", name: "X", logo: null },
@@ -36,15 +41,23 @@ describe("teamStats", () => {
       apg: null,
       oppPpg: 90.7,
       season: "2026",
+      more: null,
     });
   });
 });
 
 describe("teamLeaders", () => {
-  const p = (name: string, stats: Player["stats"]) => ({ name, stats }) as Player;
+  const p = (name: string, stats: Player["stats"]) =>
+    ({ name, stats }) as Player;
   it("picks the best per category and leaves empty ones blank", () => {
-    const leaders = teamLeaders([p("A", { ppg: 20, rpg: 5, apg: null }), p("B", { ppg: 15, rpg: 9, apg: null }), p("C", null)]);
-    expect(leaders.map((l) => [l.key, l.player?.name ?? null, l.value])).toEqual([
+    const leaders = teamLeaders([
+      p("A", { ppg: 20, rpg: 5, apg: null }),
+      p("B", { ppg: 15, rpg: 9, apg: null }),
+      p("C", null),
+    ]);
+    expect(
+      leaders.map((l) => [l.key, l.player?.name ?? null, l.value]),
+    ).toEqual([
       ["ppg", "A", 20],
       ["rpg", "B", 9],
       ["apg", null, null],

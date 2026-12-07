@@ -11,7 +11,6 @@ import type { Game, LastGame, PostSummary, Product, StandingsTable, Video } from
 export type HomeViewProps = {
   next: Game | null;
   storeHref: string;
-  last: Game | null;
   /** Recent results for the hero's game box, newest first (BSN box scores when available). */
   results: LastGame[];
   now: number;
@@ -19,7 +18,6 @@ export type HomeViewProps = {
   posts: PostSummary[];
   products: Product[];
   players: RosterPlayer[];
-  recent: Game[];
   standings: StandingsTable[];
   videos: Video[];
   photos: string[];
@@ -33,14 +31,12 @@ export type HomeViewProps = {
 export function HomeCiudad({
   next,
   storeHref,
-  last,
   results,
   now,
   record,
   posts,
   products,
   players,
-  recent,
   standings,
   videos,
   photos,
@@ -63,7 +59,7 @@ export function HomeCiudad({
         players={players}
         kicker={pastSeason != null ? <Tx es={`Roster ${pastSeason} · Temporada pasada`} en={`${pastSeason} roster · Last season`} /> : undefined}
       />
-      <CiudadScoreboard last={last} record={record} recent={recent} standings={standings} pastSeason={pastSeason} />
+      <CiudadScoreboard results={results} record={record} standings={standings} pastSeason={pastSeason} />
       <CiudadHistory championships={championships} stats={legacyStats} headingSize="lg" />
       <CiudadMedia videos={videos} photos={photos} />
     </div>

@@ -9,8 +9,11 @@ import {
   matchBsnRoster,
   parseBsnGame,
   parseBsnPlayer,
+  parseBsnPlayerLines,
   parseBsnRecentGames,
+  parseBsnRecord,
   parseBsnRoster,
+  parseBsnTeamSeasonStats,
   parseBsnTeamSeason,
   sliceJson,
 } from "./bsn-parse";
@@ -226,5 +229,141 @@ describe("bsnLogo", () => {
     expect(bsnLogo("https://bucketeer-ae1dd3bd-bbd2-4868-9768-9ee97911ae0e.s3.amazonaws.com/public/team-logos/a.webp")).not.toBeNull();
     expect(bsnLogo("https://bucketeer-ae1dd3bd-bbd2-4868-9768-9ee97911ae0e.s3.amazonaws.com/private/a.webp")).toBeNull();
     expect(bsnLogo("https://example.com/public/team-logos/a.webp")).toBeNull();
+  });
+});
+
+describe("parseBsnRecord", () => {
+  const strip = (cells: [string, string][]) =>
+    `<dl class="x">${cells.map(([dt, dd]) => `<div style="a"><dt style="color:red">${dt}</dt><dd >${dd}</dd></div>`).join("")}</dl>`;
+
+  it("reads the record strip on the team page", () => {
+    const html = strip([
+      ["Récord", "15-19"],
+      ["Grupo B", "4to"],
+      ["En casa", "10-7"],
+      ["De visita", "5-12"],
+      ["Puntos por juego", "92.4"],
+    ]);
+    expect(parseBsnRecord(html)).toEqual({
+      w: 15,
+      l: 19,
+      home: { w: 10, l: 7 },
+      away: { w: 5, l: 12 },
+      group: { name: "Grupo B", place: "4to" },
+    });
+  });
+  it("is null without an overall record", () => {
+    expect(parseBsnRecord(strip([["En casa", "10-7"]]))).toBeNull();
+    expect(parseBsnRecord("<p>Mantenimiento</p>")).toBeNull();
+  });
+});
+
+describe("parseBsnTeamSeasonStats", () => {
+  it("reads BSN's team season averages, percentages as 0–100", () => {
+    const json = {
+      data: {
+        team: {
+          seasonStats: {
+            pointsAverage: 92.41,
+            reboundsTotalAverage: 35.68,
+            assistsAverage: 19.44,
+            stealsAverage: 5.82,
+            blocksAverage: 2.56,
+            turnoversAverage: 9.91,
+            fieldGoalsPercentage: 0.500657,
+            threePointersPercentage: 0.373894,
+            freeThrowsPercentage: 0.707819,
+            pointsInThePaintAverage: 42.88,
+            pointsSecondChanceAverage: 8.38,
+            pointsFromBenchAverage: 24.74,
+          },
+        },
+      },
+    };
+    expect(parseBsnTeamSeasonStats(json)).toEqual({
+      ppg: 92.4,
+      rpg: 35.7,
+      apg: 19.4,
+      spg: 5.8,
+      bpg: 2.6,
+      tov: 9.9,
+      fgPct: 50.1,
+      tpPct: 37.4,
+      ftPct: 70.8,
+      paint: 42.9,
+      secondChance: 8.4,
+      bench: 24.7,
+    });
+  });
+  it("is null for errors or an unknown team", () => {
+    expect(parseBsnTeamSeasonStats({ errors: [{ message: "x" }] })).toBeNull();
+    expect(parseBsnTeamSeasonStats({ data: { team: null } })).toBeNull();
+  });
+});
+
+describe("parseBsnPlayerLines", () => {
+  const node = (name: string, providerId: string, jerseyNumber: string | null, stats: Record<string, number>) => ({
+    node: { providerId, name, avatarUrl: null, seasonRoster: jerseyNumber == null ? null : { jerseyNumber }, stats },
+  });
+  it("reads each player's season with the team, best scorer first", () => {
+    const json = {
+      data: {
+        teamPlayersStatsConnection: {
+          edges: [
+            node("Christian M. Negron", "A3BCF688-CA02-11F0-8611-2F7D6DA7CC8D", "22", {
+              games: 32,
+              minutes: 534.1,
+              pointsAvg: 6.34,
+              reboundsTotalAvg: 3.59,
+              assistsAvg: 0.75,
+              stealsAvg: 0.34,
+              blocksAvg: 0.78,
+              fieldGoalsPercentage: 0.666667,
+              threePointersPercentage: 0,
+              freeThrowsPercentage: 0.563636,
+            }),
+            node("Terence Davis", ID, null, { games: 10, minutes: 288.8, pointsAvg: 14.3, reboundsTotalAvg: 5 }),
+            node("Never Played", "b3bcf688-ca02-11f0-8611-2f7d6da7cc8d", "9", { games: 0 }),
+          ],
+        },
+      },
+    };
+    expect(parseBsnPlayerLines(json)).toEqual([
+      {
+        id: ID,
+        name: "Terence Davis",
+        number: null,
+        photo: null,
+        games: 10,
+        mpg: 28.9,
+        ppg: 14.3,
+        rpg: 5,
+        apg: null,
+        spg: null,
+        bpg: null,
+        fgPct: null,
+        tpPct: null,
+        ftPct: null,
+      },
+      {
+        id: "a3bcf688-ca02-11f0-8611-2f7d6da7cc8d",
+        name: "Christian M. Negron",
+        number: 22,
+        photo: null,
+        games: 32,
+        mpg: 16.7,
+        ppg: 6.3,
+        rpg: 3.6,
+        apg: 0.8,
+        spg: 0.3,
+        bpg: 0.8,
+        fgPct: 66.7,
+        tpPct: 0,
+        ftPct: 56.4,
+      },
+    ]);
+  });
+  it("is empty for errors", () => {
+    expect(parseBsnPlayerLines({ errors: [{ message: "Operation name is required." }] })).toEqual([]);
   });
 });

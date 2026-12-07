@@ -4,7 +4,7 @@ import { CiudadShop } from "@/components/ciudad/CiudadShop";
 import { PageMasthead } from "@/components/ciudad/PageMasthead";
 import { CiudadHeading } from "@/components/ciudad/parts";
 import { ScheduleViews } from "@/components/schedule/ScheduleViews";
-import { getGames, getNow, getProducts, getRecentResults, getStandings, record } from "@/lib/data";
+import { getGames, getLeonesRecord, getNow, getProducts, getRecentResults, getStandings, record } from "@/lib/data";
 import { seasonState } from "@/lib/offseason";
 import { Tx } from "@/components/ciudad/T";
 
@@ -15,21 +15,30 @@ export const metadata: Metadata = {
 };
 
 export default async function CalendarioPage() {
-  const [games, standings, products, now, results] = await Promise.all([getGames(), getStandings(), getProducts(), getNow(), getRecentResults()]);
+  const [games, standings, products, now, results, bsnRecord] = await Promise.all([
+    getGames(),
+    getStandings(),
+    getProducts(),
+    getNow(),
+    getRecentResults(),
+    getLeonesRecord(),
+  ]);
   // Offseason: everything below is last season's, and every label says so.
   const { offseason, season } = seasonState(games, results, now);
   const past = offseason && season != null ? season : null;
   const yr = past != null ? ` ${past}` : "";
 
   const leonesRow = standings.flatMap((t) => t.rows).find((r) => r.team.slug === "leones");
-  const rec = leonesRow ? { w: leonesRow.w, l: leonesRow.l } : record(games);
-  const homeRec = record(games.filter((g) => g.home));
+  // BSN's numbers when available: the Panel's schedule may be missing games.
+  const rec = bsnRecord ?? (leonesRow ? { w: leonesRow.w, l: leonesRow.l } : record(games));
+  const homeRec = bsnRecord?.home ?? record(games.filter((g) => g.home));
+  const played = bsnRecord ? bsnRecord.w + bsnRecord.l : games.length;
   const tables = standings.filter((t) => t.rows.length > 0);
 
   const figures = [
     rec.w + rec.l > 0 ? { es: `Récord${yr}`, en: `Record${yr}`, value: `${rec.w}–${rec.l}` } : null,
     homeRec.w + homeRec.l > 0 ? { es: `En casa${yr}`, en: `Home${yr}`, value: `${homeRec.w}–${homeRec.l}` } : null,
-    games.length ? { es: `Juegos${yr}`, en: `Games${yr}`, value: String(games.length) } : null,
+    played ? { es: `Juegos${yr}`, en: `Games${yr}`, value: String(played) } : null,
   ].filter((f): f is { es: string; en: string; value: string } => Boolean(f));
 
   return (

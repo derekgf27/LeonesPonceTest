@@ -12,11 +12,18 @@ import {
   parseBsnGame,
   parseBsnPlayer,
   parseBsnRecentGames,
+  parseBsnRecord,
   parseBsnRoster,
+  parseBsnPlayerLines,
   parseBsnTeamSeason,
+  parseBsnTeamSeasonStats,
+  LEONES_CODE,
   type BsnGame,
+  type BsnRecord,
   type BsnPlayerStats,
+  type BsnPlayerLine,
   type BsnRosterEntry,
+  type BsnTeamSeasonStats,
 } from "@/lib/bsn-parse";
 
 export const BSN_ORIGIN = "https://www.bsnpr.com";
@@ -82,6 +89,15 @@ export async function getBsnGame(gameId: string): Promise<BsnGame | null> {
   return game && leonesView(game) ? game : null;
 }
 
+/** The Leones' record on BSN (overall, home, away, group place). Null if BSN can't be reached. */
+export async function getBsnRecord(): Promise<BsnRecord | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("bsn");
+  const html = await fetchBsn(RESULTS_PATH);
+  return html ? parseBsnRecord(html) : null;
+}
+
 /** The Leones' recent finished games on BSN with box scores, newest first (up to 5). Empty if BSN can't be reached. */
 export async function getBsnRecentGames(): Promise<BsnGame[]> {
   "use cache";
@@ -96,4 +112,68 @@ export async function getBsnRecentGames(): Promise<BsnGame[]> {
     if (game?.final) games.push(game);
   }
   return games.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+// ── Season stats: BSN's GraphQL API, the same data as the "Estadísticas" tab on bsnpr.com/equipos/pon ──
+
+const GRAPHQL_PATH = "/api/graphql";
+
+/** One GraphQL call to bsnpr.com (BSN requires an operation name). Null on any failure. */
+async function bsnGraphql(operationName: string, query: string, variables: Record<string, unknown>): Promise<unknown> {
+  try {
+    const res = await fetch(`${BSN_ORIGIN}${GRAPHQL_PATH}`, {
+      method: "POST",
+      headers: {
+        "user-agent": "LeonesDePonceSite/1.0 (+https://leonesponcebsn.com)",
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({ operationName, query, variables }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+const TEAM_STATS_QUERY = `query leonesTeamStats($code: String!) {
+  team(code: $code) {
+    seasonStats {
+      pointsAverage reboundsTotalAverage assistsAverage stealsAverage blocksAverage turnoversAverage
+      fieldGoalsPercentage threePointersPercentage freeThrowsPercentage
+      pointsInThePaintAverage pointsSecondChanceAverage pointsFromBenchAverage
+    }
+  }
+}`;
+
+const PLAYER_STATS_QUERY = `query leonesPlayerStats($code: String!, $first: Int!) {
+  teamPlayersStatsConnection(code: $code, first: $first) {
+    edges {
+      node {
+        providerId name avatarUrl
+        seasonRoster { jerseyNumber }
+        stats {
+          games minutes pointsAvg reboundsTotalAvg assistsAvg stealsAvg blocksAvg
+          fieldGoalsPercentage threePointersPercentage freeThrowsPercentage
+        }
+      }
+    }
+  }
+}`;
+
+/** The Leones' season per-game numbers on BSN (shooting, steals, blocks…). Null if BSN can't be reached. */
+export async function getBsnTeamSeasonStats(): Promise<BsnTeamSeasonStats | null> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("bsn");
+  return parseBsnTeamSeasonStats(await bsnGraphql("leonesTeamStats", TEAM_STATS_QUERY, { code: LEONES_CODE }));
+}
+
+/** Every Leones player's season with the team on BSN, traded players included. Empty if BSN can't be reached. */
+export async function getBsnPlayerLines(): Promise<BsnPlayerLine[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("bsn");
+  return parseBsnPlayerLines(await bsnGraphql("leonesPlayerStats", PLAYER_STATS_QUERY, { code: LEONES_CODE, first: 50 }));
 }

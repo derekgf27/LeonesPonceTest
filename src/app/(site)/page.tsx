@@ -5,6 +5,7 @@ import {
   getGames,
   getHomeMediaPhotos,
   getHomeVideos,
+  getLeonesRecord,
   getRecentResults,
   getNow,
   getPlayers,
@@ -22,7 +23,7 @@ import { JsonLd, teamJsonLd } from "@/lib/structured-data";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
-  const [settings, posts, players, games, standings, products, now, results] = await Promise.all([
+  const [settings, posts, players, games, standings, products, now, results, bsnRecord] = await Promise.all([
     getSettings(),
     getPosts({ limit: 10 }),
     getPlayers(),
@@ -31,16 +32,17 @@ export default async function HomePage() {
     getProducts(),
     getNow(),
     getRecentResults(),
+    getLeonesRecord(),
   ]);
   const postPhotos = posts.map((p) => p.image).filter((src): src is string => Boolean(src)).slice(4, 10);
   const [videos, photos] = await Promise.all([getHomeVideos(settings.videos), getHomeMediaPhotos(postPhotos)]);
 
   const { played, upcoming } = splitGames(games, now);
   const next = (settings.nextGameId && games.find((g) => g.id === settings.nextGameId)) || upcoming[0] || null;
-  const recent = played.slice(-5).reverse();
   const leonesRow = standings.flatMap((t) => t.rows).find((r) => r.team.slug === "leones");
   const season = seasonState(games, results, now);
-  const seasonRecord = leonesRow ? { w: leonesRow.w, l: leonesRow.l } : record(played);
+  // BSN's record first, then the standings table, then the Panel's scores.
+  const seasonRecord = bsnRecord ?? (leonesRow ? { w: leonesRow.w, l: leonesRow.l } : record(played));
 
   return (
     <>
@@ -48,7 +50,6 @@ export default async function HomePage() {
       <HomeCiudad
       next={next}
       storeHref={shopPath("hero")}
-      last={recent[0] ?? null}
       results={results}
       now={now}
       record={seasonRecord}
@@ -63,7 +64,6 @@ export default async function HomePage() {
         photo,
         stats,
       }))}
-      recent={recent}
       standings={standings}
       videos={videos}
       photos={photos}

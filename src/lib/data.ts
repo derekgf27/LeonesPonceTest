@@ -1,13 +1,42 @@
 import { cacheLife, cacheTag } from "next/cache";
 import seed from "@/content/seed.json";
-import { championships, defaultSettings, defaultSponsors, defaultStaff, historyEras, type HistoryEra } from "@/content/site";
+import {
+  championships,
+  defaultSettings,
+  defaultSponsors,
+  defaultStaff,
+  historyEras,
+  type HistoryEra,
+} from "@/content/site";
 import { previewNow } from "@/lib/preview-clock";
 import { seasonState, type SeasonState } from "@/lib/offseason";
 import { liveAcSportsPaths } from "@/lib/acsports";
 import { storeProductPath } from "@/lib/store";
-import { getBsnGame, getBsnRecentGames, getBsnPlayer, getBsnRoster, getBsnTeam } from "@/lib/bsn";
-import { LEONES_CODE, bsnIdFrom, gameLeaders, leonesView, matchBsnRoster, type BsnGame, type BsnRosterEntry } from "@/lib/bsn-parse";
-import { teamStats, type TeamStats } from "@/lib/team-stats";
+import {
+  getBsnGame,
+  getBsnPlayer,
+  getBsnPlayerLines,
+  getBsnRecentGames,
+  getBsnRecord,
+  getBsnRoster,
+  getBsnTeam,
+  getBsnTeamSeasonStats,
+} from "@/lib/bsn";
+import {
+  LEONES_CODE,
+  bsnIdFrom,
+  gameLeaders,
+  leonesView,
+  matchBsnRoster,
+  type BsnGame,
+  type BsnRosterEntry,
+} from "@/lib/bsn-parse";
+import {
+  playerLinesFromRoster,
+  teamStats,
+  type PlayerStatLine,
+  type TeamStats,
+} from "@/lib/team-stats";
 import { withMockStats } from "@/lib/stats-mock";
 import { client } from "@/sanity/client";
 import type {
@@ -28,7 +57,9 @@ import type {
 } from "./types";
 
 /** Extract a YouTube video id from a URL or bare id. */
-export function youtubeIdFromUrl(raw: string | null | undefined): string | null {
+export function youtubeIdFromUrl(
+  raw: string | null | undefined,
+): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (/^[\w-]{11}$/.test(trimmed)) return trimmed;
@@ -47,7 +78,10 @@ export function youtubeIdFromUrl(raw: string | null | undefined): string | null 
   }
 }
 
-async function query<T>(groq: string, params: Record<string, unknown> = {}): Promise<T> {
+async function query<T>(
+  groq: string,
+  params: Record<string, unknown> = {},
+): Promise<T> {
   if (!client) throw new Error("Sanity client is not configured");
   return client.fetch<T>(groq, params);
 }
@@ -63,7 +97,8 @@ function withCrowdLast(images: string[]) {
 // Seed fallback (used until Sanity is configured)
 
 // WordPress dates are Puerto Rico local time without an offset.
-const prDate = (d: string) => (/[zZ]|[+-]\d\d:\d\d$/.test(d) ? d : `${d}-04:00`);
+const prDate = (d: string) =>
+  /[zZ]|[+-]\d\d:\d\d$/.test(d) ? d : `${d}-04:00`;
 
 const seedTeams: Record<string, Team> = Object.fromEntries(
   seed.teams.map((t) => [t.slug, { slug: t.slug, name: t.name, logo: t.logo }]),
@@ -90,7 +125,9 @@ const seedPosts: Post[] = seed.posts.map((p, i) => ({
   featured: i === 0,
   body: null,
   html: p.html,
-  playerSlugs: seed.players.filter((pl) => p.title.includes(pl.name.split(" ").at(-1) ?? "\0")).map((pl) => pl.slug),
+  playerSlugs: seed.players
+    .filter((pl) => p.title.includes(pl.name.split(" ").at(-1) ?? "\0"))
+    .map((pl) => pl.slug),
 }));
 
 const seedPlayers: Player[] = seed.players.map((p) => ({
@@ -116,7 +153,11 @@ const seedPlayers: Player[] = seed.players.map((p) => ({
 const seedGames: Game[] = seed.games.map((g) => ({
   id: g.slug,
   date: prDate(g.date),
-  opponent: seedTeams[g.opponent ?? ""] ?? { slug: "tbd", name: "Por definir", logo: null },
+  opponent: seedTeams[g.opponent ?? ""] ?? {
+    slug: "tbd",
+    name: "Por definir",
+    logo: null,
+  },
   home: g.home,
   venue: g.venue,
   phase: "Serie regular",
@@ -129,7 +170,12 @@ const seedGames: Game[] = seed.games.map((g) => ({
 
 const seedStandings: StandingsTable[] = seed.standings.map((t) => ({
   name: t.name,
-  rows: t.rows.map((r) => ({ team: seedTeams[r.team] ?? { slug: r.team, name: r.team, logo: null }, w: r.w, l: r.l, diff: r.diff })),
+  rows: t.rows.map((r) => ({
+    team: seedTeams[r.team] ?? { slug: r.team, name: r.team, logo: null },
+    w: r.w,
+    l: r.l,
+    diff: r.diff,
+  })),
 }));
 
 function toSummary(post: Post): PostSummary {
@@ -174,7 +220,10 @@ export async function getSettings(): Promise<SiteSettings> {
   cacheLife("hours");
   cacheTag("siteSettings");
   if (!client) {
-    return { ...defaultSettings, heroImages: withCrowdLast(defaultSettings.heroImages) };
+    return {
+      ...defaultSettings,
+      heroImages: withCrowdLast(defaultSettings.heroImages),
+    };
   }
   const s = await query<Record<string, unknown> | null>(
     `*[_id == "siteSettings"][0]{
@@ -184,9 +233,12 @@ export async function getSettings(): Promise<SiteSettings> {
     }`,
   );
   if (!s) return defaultSettings;
-  const pick = <K extends keyof SiteSettings>(k: K) => (s[k] as SiteSettings[K]) || defaultSettings[k];
+  const pick = <K extends keyof SiteSettings>(k: K) =>
+    (s[k] as SiteSettings[K]) || defaultSettings[k];
   return {
-    announcement: (s.announcement as SiteSettings["announcement"])?.text ? (s.announcement as SiteSettings["announcement"]) : null,
+    announcement: (s.announcement as SiteSettings["announcement"])?.text
+      ? (s.announcement as SiteSettings["announcement"])
+      : null,
     heroKicker: pick("heroKicker"),
     heroHeadline: pick("heroHeadline"),
     heroSubheadline: pick("heroSubheadline"),
@@ -210,16 +262,24 @@ export async function getSettings(): Promise<SiteSettings> {
       x: (s.x as string) || defaultSettings.social.x,
       youtube: (s.youtube as string) || defaultSettings.social.youtube,
     },
-    videos: (s.videos as SiteSettings["videos"] | undefined)?.length ? (s.videos as SiteSettings["videos"]) : defaultSettings.videos,
+    videos: (s.videos as SiteSettings["videos"] | undefined)?.length
+      ? (s.videos as SiteSettings["videos"])
+      : defaultSettings.videos,
   };
 }
 
-export async function getPosts({ limit = 100, category }: { limit?: number; category?: PostCategory } = {}): Promise<PostSummary[]> {
+export async function getPosts({
+  limit = 100,
+  category,
+}: { limit?: number; category?: PostCategory } = {}): Promise<PostSummary[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("post");
   if (!client) {
-    return seedPosts.filter((p) => !category || p.category === category).slice(0, limit).map(toSummary);
+    return seedPosts
+      .filter((p) => !category || p.category === category)
+      .slice(0, limit)
+      .map(toSummary);
   }
   return query<PostSummary[]>(
     `*[_type == "post" && defined(slug.current) && ($category == null || category == $category)]
@@ -241,11 +301,18 @@ export async function getPost(slug: string): Promise<Post | null> {
   return post && { ...post, body: post.body ?? null, html: post.html ?? null };
 }
 
-export async function getPostsForPlayer(slug: string, limit = 3): Promise<PostSummary[]> {
+export async function getPostsForPlayer(
+  slug: string,
+  limit = 3,
+): Promise<PostSummary[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("post");
-  if (!client) return seedPosts.filter((p) => p.playerSlugs.includes(slug)).slice(0, limit).map(toSummary);
+  if (!client)
+    return seedPosts
+      .filter((p) => p.playerSlugs.includes(slug))
+      .slice(0, limit)
+      .map(toSummary);
   return query<PostSummary[]>(
     `*[_type == "post" && $slug in players[]->slug.current] | order(publishedAt desc)[0...$limit]${POST_SUMMARY}`,
     { slug, limit },
@@ -257,18 +324,77 @@ export async function getTeamStats(): Promise<TeamStats | null> {
   "use cache";
   cacheLife("hours");
   cacheTag("bsn", "game");
-  const { season } = await getBsnTeam();
-  if (season) return { season: String(season.year), played: season.games, ppg: season.ppg, rpg: season.rpg, apg: season.apg, oppPpg: null };
+  const [{ season }, full] = await Promise.all([
+    getBsnTeam(),
+    getBsnTeamSeasonStats(),
+  ]);
+  if (season) {
+    // BSN's own team line when available (it counts every player, traded ones included); else summed from the roster.
+    const { ppg, rpg, apg, ...more } = full ?? {
+      ppg: season.ppg,
+      rpg: season.rpg,
+      apg: season.apg,
+    };
+    return {
+      season: String(season.year),
+      played: season.games,
+      ppg: ppg ?? season.ppg,
+      rpg: rpg ?? season.rpg,
+      apg: apg ?? season.apg,
+      oppPpg: null,
+      more: full ? (more as TeamStats["more"]) : null,
+    };
+  }
   return teamStats(await getGames());
+}
+
+/**
+ * The Estadísticas tab's player table: every player's season with the Leones from BSN (traded players included),
+ * linked to our player pages where we have them. Falls back to the roster's averages if BSN can't be reached.
+ */
+export async function getPlayerStatLines(): Promise<PlayerStatLine[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("bsn", "player");
+  const [lines, players, roster] = await Promise.all([
+    getBsnPlayerLines(),
+    getPlayers(),
+    getBsnRoster(),
+  ]);
+  if (!lines.length) return playerLinesFromRoster(players);
+  const byId = new Map(
+    players.flatMap((p) => {
+      const id = bsnIdFor(p, roster);
+      return id ? [[id, p] as const] : [];
+    }),
+  );
+  return lines.map(({ id, photo, ...line }) => {
+    const ours = byId.get(id) ?? matchBsnRoster(line.name, players);
+    void photo; // the table has no photos
+    return {
+      ...line,
+      key: id,
+      slug: ours?.slug ?? null,
+      number: line.number ?? ours?.number ?? null,
+    };
+  });
 }
 
 /** The player's BSN id: the profile link set in Sanity, else a name match on BSN's current roster. */
 function bsnIdFor(player: Player, roster: BsnRosterEntry[]) {
-  return (player.bsnUrl && bsnIdFrom(player.bsnUrl)) || matchBsnRoster(player.name, roster)?.id || null;
+  return (
+    (player.bsnUrl && bsnIdFrom(player.bsnUrl)) ||
+    matchBsnRoster(player.name, roster)?.id ||
+    null
+  );
 }
 
-const hasSeason = (s: { ppg: number | null; rpg: number | null; apg: number | null } | null | undefined) =>
-  Boolean(s && (s.ppg != null || s.rpg != null || s.apg != null));
+const hasSeason = (
+  s:
+    | { ppg: number | null; rpg: number | null; apg: number | null }
+    | null
+    | undefined,
+) => Boolean(s && (s.ppg != null || s.rpg != null || s.apg != null));
 
 // Hourly (not daily): stats come live from BSN (lib/bsn.ts) and an outer cache's lifetime wins over inner ones.
 export async function getPlayers(): Promise<Player[]> {
@@ -276,7 +402,11 @@ export async function getPlayers(): Promise<Player[]> {
   cacheLife("hours");
   cacheTag("player", "bsn");
   const [players, roster] = await Promise.all([
-    client ? query<Player[]>(`*[_type == "player" && active != false] | order(number asc)${PLAYER}`) : seedPlayers,
+    client
+      ? query<Player[]>(
+          `*[_type == "player" && active != false] | order(number asc)${PLAYER}`,
+        )
+      : seedPlayers,
     getBsnRoster(),
   ]);
   // BSN's season averages win; the Panel's numbers are the fallback. Photos: the Panel's first, else BSN's headshot.
@@ -284,8 +414,12 @@ export async function getPlayers(): Promise<Player[]> {
     players.map(async (p) => {
       const id = bsnIdFor(p, roster);
       const live = id ? roster.find((r) => r.id === id) : undefined;
-      const stats = live && hasSeason(live) ? { ppg: live.ppg, rpg: live.rpg, apg: live.apg } : p.stats;
-      const photo = p.photo ?? (id ? ((await getBsnPlayer(id))?.photo ?? null) : null);
+      const stats =
+        live && hasSeason(live)
+          ? { ppg: live.ppg, rpg: live.rpg, apg: live.apg }
+          : p.stats;
+      const photo =
+        p.photo ?? (id ? ((await getBsnPlayer(id))?.photo ?? null) : null);
       return withMockStats({ ...p, stats, photo });
     }),
   );
@@ -297,7 +431,10 @@ export async function getPlayer(slug: string): Promise<Player | null> {
   cacheTag("player", `player:${slug}`, "bsn", "acsports");
   const [player, roster] = await Promise.all([
     client
-      ? query<Player | null>(`*[_type == "player" && slug.current == $slug][0]${PLAYER}`, { slug })
+      ? query<Player | null>(
+          `*[_type == "player" && slug.current == $slug][0]${PLAYER}`,
+          { slug },
+        )
       : (seedPlayers.find((p) => p.slug === slug) ?? null),
     getBsnRoster(),
   ]);
@@ -309,10 +446,15 @@ export async function getPlayer(slug: string): Promise<Player | null> {
   const season = [live?.season, fromRoster].find(hasSeason);
   return withMockStats({
     ...player,
-    stats: season ? { ppg: season.ppg, rpg: season.rpg, apg: season.apg } : player.stats,
+    stats: season
+      ? { ppg: season.ppg, rpg: season.rpg, apg: season.apg }
+      : player.stats,
     career: live?.career ?? player.career,
     photo: player.photo ?? live?.photo ?? null,
-    jersey: player.jersey && client ? (await withLiveFlag([player.jersey]))[0] : player.jersey,
+    jersey:
+      player.jersey && client
+        ? (await withLiveFlag([player.jersey]))[0]
+        : player.jersey,
   });
 }
 
@@ -321,7 +463,9 @@ export async function getStaff(): Promise<Staff[]> {
   cacheLife("days");
   cacheTag("staff");
   if (!client) return defaultStaff;
-  return query<Staff[]>(`*[_type == "staff"] | order(order asc){ name, role, "photo": photo.asset->url }`);
+  return query<Staff[]>(
+    `*[_type == "staff"] | order(order asc){ name, role, "photo": photo.asset->url }`,
+  );
 }
 
 export async function getGames(): Promise<Game[]> {
@@ -347,14 +491,23 @@ export async function getProducts(): Promise<Product[]> {
   cacheLife("hours");
   cacheTag("featuredProduct", "acsports");
   if (!client) return seedProducts;
-  return withLiveFlag(await query<Product[]>(`*[_type == "featuredProduct"] | order(order asc)${PRODUCT}`));
+  return withLiveFlag(
+    await query<Product[]>(
+      `*[_type == "featuredProduct"] | order(order asc)${PRODUCT}`,
+    ),
+  );
 }
 
 /** Marks products whose AC Sports page is gone; links that aren't product pages already open the store. */
 async function withLiveFlag<P extends Product>(products: P[]): Promise<P[]> {
   const paths = products.map((p) => storeProductPath(p.url));
-  const live = await liveAcSportsPaths(paths.filter((p): p is string => p != null));
-  return products.map((p, i) => ({ ...p, live: paths[i] == null || live.has(paths[i]) }));
+  const live = await liveAcSportsPaths(
+    paths.filter((p): p is string => p != null),
+  );
+  return products.map((p, i) => ({
+    ...p,
+    live: paths[i] == null || live.has(paths[i]),
+  }));
 }
 
 export async function getSponsors(): Promise<Sponsor[]> {
@@ -367,13 +520,23 @@ export async function getSponsors(): Promise<Sponsor[]> {
   );
 }
 
-export async function getMediaItems({ homeOnly = false, limit = 24 }: { homeOnly?: boolean; limit?: number } = {}): Promise<MediaItem[]> {
+export async function getMediaItems({
+  homeOnly = false,
+  limit = 24,
+}: { homeOnly?: boolean; limit?: number } = {}): Promise<MediaItem[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("mediaItem");
   if (!client) return [];
   const rows = await query<
-    { id: string; caption: string; date: string; image: string | null; youtubeUrl: string | null; showOnHome: boolean }[]
+    {
+      id: string;
+      caption: string;
+      date: string;
+      image: string | null;
+      youtubeUrl: string | null;
+      showOnHome: boolean;
+    }[]
   >(
     `*[_type == "mediaItem" && ($homeOnly != true || showOnHome != false)]
       | order(publishedAt desc)[0...$limit]{
@@ -405,9 +568,13 @@ export async function getHomeVideos(fallback: Video[]): Promise<Video[]> {
   return fromDocs.length ? fromDocs : fallback;
 }
 
-export async function getHomeMediaPhotos(fallback: string[]): Promise<string[]> {
+export async function getHomeMediaPhotos(
+  fallback: string[],
+): Promise<string[]> {
   const items = await getMediaItems({ homeOnly: true, limit: 24 });
-  const fromDocs = items.map((m) => m.image).filter((src): src is string => Boolean(src));
+  const fromDocs = items
+    .map((m) => m.image)
+    .filter((src): src is string => Boolean(src));
   return fromDocs.length ? fromDocs.slice(0, 6) : fallback;
 }
 
@@ -422,7 +589,12 @@ export async function getHistory(): Promise<History> {
   "use cache";
   cacheLife("days");
   cacheTag("history");
-  const fallback: History = { intro: null, championships, eras: historyEras, html: null };
+  const fallback: History = {
+    intro: null,
+    championships,
+    eras: historyEras,
+    html: null,
+  };
   if (!client) return fallback;
   const h = await query<Partial<History> | null>(
     `*[_id == "history"][0]{ intro, championships, "eras": eras[]{ years, title, text, "image": image.asset->url }, "html": legacyHtml }`,
@@ -441,9 +613,21 @@ export async function getNow(): Promise<number> {
   return previewNow() ?? Date.now();
 }
 
+/**
+ * The Leones' record (overall, home, away) as BSN shows it on the team page; null if BSN can't be reached.
+ * BSN is the source of truth: the Panel's schedule may be missing games.
+ */
+export async function getLeonesRecord() {
+  return getBsnRecord();
+}
+
 /** Offseason or not, and which season the latest games belong to (labels last season's numbers as such). */
 export async function getSeasonState(): Promise<SeasonState> {
-  const [games, results, now] = await Promise.all([getGames(), getRecentResults(), getNow()]);
+  const [games, results, now] = await Promise.all([
+    getGames(),
+    getRecentResults(),
+    getNow(),
+  ]);
   return seasonState(games, results, now);
 }
 
@@ -452,11 +636,19 @@ export async function getSeasonState(): Promise<SeasonState> {
 /** The Panel's game played around the same time as a BSN game (within a day and a half). */
 function sameDayGame(iso: string, games: Game[]) {
   const at = new Date(iso).getTime();
-  return games.find((g) => Math.abs(new Date(g.date).getTime() - at) < 36 * 3_600_000) ?? null;
+  return (
+    games.find(
+      (g) => Math.abs(new Date(g.date).getTime() - at) < 36 * 3_600_000,
+    ) ?? null
+  );
 }
 
 /** A BSN game as the home page's "Último juego" card shows it. Recap from the Sanity game played the same day, if any. */
-function lastGameFromBsn(game: BsnGame, players: Player[], games: Game[]): LastGame | null {
+function lastGameFromBsn(
+  game: BsnGame,
+  players: Player[],
+  games: Game[],
+): LastGame | null {
   const v = leonesView(game);
   if (!v?.result) return null;
   const sameDay = sameDayGame(game.date, games);
@@ -464,14 +656,27 @@ function lastGameFromBsn(game: BsnGame, players: Player[], games: Game[]): LastG
     date: game.date,
     home: v.home,
     venue: game.venue,
-    opponent: { slug: v.them.code.toLowerCase(), name: v.them.nickname, logo: v.them.logo },
+    opponent: {
+      slug: v.them.code.toLowerCase(),
+      name: v.them.nickname,
+      logo: v.them.logo,
+    },
     us: v.us.score,
     them: v.them.score,
     result: v.result,
-    periods: v.us.periods.map((us, i) => ({ us, them: v.them.periods[i] ?? 0, overtime: game.overtime[i] ?? false })),
+    periods: v.us.periods.map((us, i) => ({
+      us,
+      them: v.them.periods[i] ?? 0,
+      overtime: game.overtime[i] ?? false,
+    })),
     leaders: gameLeaders(v.us).map(({ key, player }) => {
       const ours = matchBsnRoster(player.name, players);
-      return { key, name: ours?.name ?? player.name, slug: ours?.slug ?? null, value: player.line[key] };
+      return {
+        key,
+        name: ours?.name ?? player.name,
+        slug: ours?.slug ?? null,
+        value: player.line[key],
+      };
     }),
     boxHref: `/juegos/marcador/${game.id}`,
     recapHref: sameDay?.recapSlug ? `/noticias/${sameDay.recapSlug}` : null,
@@ -491,7 +696,9 @@ function lastGameFromSchedule(game: Game): LastGame {
     periods: [],
     leaders: [],
     boxHref: null,
-    recapHref: game.recapSlug ? `/noticias/${game.recapSlug}` : `/juegos/${encodeURIComponent(game.id)}/resumen`,
+    recapHref: game.recapSlug
+      ? `/noticias/${game.recapSlug}`
+      : `/juegos/${encodeURIComponent(game.id)}/resumen`,
   };
 }
 
@@ -503,7 +710,11 @@ export async function getRecentResults(): Promise<LastGame[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("bsn", "game", "player");
-  const [bsn, games, players] = await Promise.all([getBsnRecentGames(), getGames(), getPlayers()]);
+  const [bsn, games, players] = await Promise.all([
+    getBsnRecentGames(),
+    getGames(),
+    getPlayers(),
+  ]);
   const fromPanel = games
     .filter((g) => g.leonesScore != null && g.opponentScore != null)
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -523,7 +734,11 @@ export async function getBoxScore(gameId: string) {
   "use cache";
   cacheLife("hours");
   cacheTag("bsn", "player", "game");
-  const [game, players, games] = await Promise.all([getBsnGame(gameId), getPlayers(), getGames()]);
+  const [game, players, games] = await Promise.all([
+    getBsnGame(gameId),
+    getPlayers(),
+    getGames(),
+  ]);
   if (!game) return null;
   const recapSlug = sameDayGame(game.date, games)?.recapSlug ?? null;
   const slugs: Record<string, string> = {};
@@ -534,12 +749,20 @@ export async function getBoxScore(gameId: string) {
       if (slug) slugs[p.name] = slug;
     }
   }
-  return { game, slugs, recapHref: recapSlug ? `/noticias/${recapSlug}` : null };
+  return {
+    game,
+    slugs,
+    recapHref: recapSlug ? `/noticias/${recapSlug}` : null,
+  };
 }
 
 export function splitGames(games: Game[], now: number) {
-  const played = games.filter((g) => g.leonesScore != null && g.opponentScore != null);
-  const upcoming = games.filter((g) => g.leonesScore == null && new Date(g.date).getTime() > now);
+  const played = games.filter(
+    (g) => g.leonesScore != null && g.opponentScore != null,
+  );
+  const upcoming = games.filter(
+    (g) => g.leonesScore == null && new Date(g.date).getTime() > now,
+  );
   return { played, upcoming };
 }
 
