@@ -1,0 +1,28 @@
+# systemd service that keeps the site running and restarts it if it stops (VPS only).
+# Installed to /etc/systemd/system/leones.service by deploy/setup-server.sh.
+[Unit]
+Description=Leones de Ponce website (Next.js)
+After=network.target
+
+[Service]
+Type=simple
+User=leones
+Group=leones
+# "current" points at the live release; deploy/release.sh switches it and restarts this service.
+WorkingDirectory=/srv/leones/current
+Environment=NODE_ENV=production
+# Settings come from /srv/leones/current/.env.production (a link to /srv/leones/shared/.env.production).
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=always
+RestartSec=3
+# Lower memory spikes from image resizing (sharp) on Linux.
+Environment=MALLOC_ARENA_MAX=2
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

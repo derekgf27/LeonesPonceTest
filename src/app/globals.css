@@ -1,0 +1,211 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0b0b0c;
+  --color-coal: #151517;
+  --color-ash: #23232a;
+  --color-smoke: #a3a3ab;
+  --color-bone: #f4efe7;
+  --color-crimson: #c8102e;
+  --color-ember: #ef3347;
+  --color-blood: #7a0a1c;
+  --color-gold: #e2b13c;
+
+  --font-display: var(--font-big-shoulders), "Arial Narrow", Impact, sans-serif;
+  --font-heritage: var(--font-cinzel), "Times New Roman", serif;
+  --font-wordmark: var(--font-rokkitt), Georgia, "Times New Roman", serif;
+  --font-ponce: var(--font-brush-script), "Brush Script MT", cursive;
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-marquee-slow: marquee 70s linear infinite;
+  --animate-marquee-y: marquee-y 60s linear infinite;
+  --animate-marquee-y-reverse: marquee-y-reverse 60s linear infinite;
+  --animate-kenburns: kenburns 18s ease-out forwards;
+  --animate-hero-rise: hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-grow-x: grow-x 6s linear forwards;
+  --animate-reveal: reveal-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  @keyframes marquee-y {
+    from { transform: translateY(0); }
+    to { transform: translateY(-33.333%); }
+  }
+
+  @keyframes marquee-y-reverse {
+    from { transform: translateY(-33.333%); }
+    to { transform: translateY(0); }
+  }
+
+  @keyframes kenburns {
+    from { transform: scale(1.1); }
+    to { transform: scale(1); }
+  }
+
+  @keyframes hero-rise {
+    from { transform: translateY(110%); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+
+  @keyframes fade-up {
+    from { transform: translateY(16px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+
+  @keyframes grow-x {
+    from { transform: scaleX(0); }
+    to { transform: none; }
+  }
+
+  @keyframes reveal-up {
+    from { transform: translateY(24px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+
+  --animate-claw-swipe: claw-swipe 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-banner-rise: banner-rise 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes claw-swipe {
+    0% { transform: translate3d(-40%, 8%, 0) rotate(-6deg) scale(0.92); opacity: 0; }
+    18% { opacity: 1; }
+    100% { transform: translate3d(28%, -6%, 0) rotate(4deg) scale(1.05); opacity: 0; }
+  }
+
+  @keyframes banner-rise {
+    from { transform: translateY(12px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background: var(--color-bone);
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-bone font-sans text-base leading-relaxed text-ink antialiased;
+  }
+
+  .font-display {
+    font-weight: 900;
+    font-optical-sizing: auto;
+  }
+
+  ::selection {
+    @apply bg-ink text-bone;
+  }
+
+  /* Ink ring on paper; dark surfaces (.cd-dark / .cd-crimson) switch to bone in ciudad.css. */
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+}
+
+@utility text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(11 11 12 / 0.35);
+}
+
+@utility container-x {
+  @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+}
+
+@utility section-y {
+  @apply py-16 sm:py-20 lg:py-24;
+}
+
+@utility section-y-sm {
+  @apply py-12 sm:py-16 lg:py-20;
+}
+
+@utility label-text {
+  @apply text-xs font-bold tracking-[0.14em] uppercase sm:text-[0.8125rem];
+}
+
+@utility grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Article bodies (Sanity + WordPress-imported): newspaper column on bone paper */
+.prose-leones {
+  @apply text-lg leading-relaxed text-ink/90;
+  /* contains floated (alignleft/alignright) images from imported WordPress content */
+  display: flow-root;
+}
+.prose-leones p {
+  @apply my-5;
+}
+.prose-leones > p:first-of-type::first-letter {
+  float: left;
+  margin: 0.06em 0.12em 0 0;
+  font-family: var(--font-wordmark);
+  font-size: 4.2em;
+  line-height: 0.8;
+  color: var(--color-crimson);
+}
+.prose-nodrop > p:first-of-type::first-letter {
+  all: unset;
+}
+.prose-leones h2,
+.prose-leones h3 {
+  @apply mt-12 mb-4 border-t-[3px] border-ink pt-3 font-wordmark text-3xl leading-tight uppercase text-ink;
+}
+.prose-leones a {
+  @apply font-semibold text-crimson underline decoration-2 underline-offset-4;
+}
+.prose-leones img {
+  @apply my-8 h-auto w-full border border-ink p-1.5;
+}
+/* WordPress-aligned images (imported content) keep their own size: centred on phones, beside the text from sm up. */
+.prose-leones img:is(.alignright, .alignleft, .aligncenter, .size-medium, .size-thumbnail) {
+  @apply mx-auto block w-auto max-w-[min(100%,16rem)];
+}
+@media (min-width: 40rem) {
+  .prose-leones img.alignright {
+    @apply float-right my-1 mr-0 ml-8 max-w-[40%];
+  }
+  .prose-leones img.alignleft {
+    @apply float-left my-1 mr-8 ml-0 max-w-[40%];
+  }
+}
+.prose-leones blockquote {
+  @apply my-10 border-y-[3px] border-ink py-6 text-center font-wordmark text-2xl leading-snug text-ink;
+}
+.prose-leones ul {
+  @apply my-5 list-disc pl-6 marker:text-crimson;
+}
+.prose-leones ol {
+  @apply my-5 list-decimal pl-6;
+}
+.prose-leones strong {
+  @apply text-ink;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

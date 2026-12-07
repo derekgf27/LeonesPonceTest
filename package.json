@@ -1,0 +1,41 @@
+{
+  "name": "leones-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seed": "node scripts/fetch-seed.mjs",
+    "import:wp": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/import-wp.ts",
+    "migrate:wp-images": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/migrate-wp-images.ts",
+    "panel:admin": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/create-panel-admin.ts"
+  },
+  "dependencies": {
+    "@sanity/client": "^8.15.0",
+    "@sanity/vision": "^6.22.0",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.70.0",
+    "motion": "^14.10.1",
+    "next": "16.4.5",
+    "next-sanity": "^13.4.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "sanity": "^6.22.0",
+    "styled-components": "^6.6.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.5",
+    "tailwindcss": "^4",
+    "typescript": "^5",
+    "vitest": "^3.2.7"
+  }
+}

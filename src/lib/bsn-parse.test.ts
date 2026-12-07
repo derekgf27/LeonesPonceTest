@@ -1,0 +1,230 @@
+import { describe, expect, it } from "vitest";
+import {
+  bsnIdFrom,
+  bsnLogo,
+  bsnPhoto,
+  bsnTeamAverages,
+  gameLeaders,
+  leonesView,
+  matchBsnRoster,
+  parseBsnGame,
+  parseBsnPlayer,
+  parseBsnRecentGames,
+  parseBsnRoster,
+  parseBsnTeamSeason,
+  sliceJson,
+} from "./bsn-parse";
+
+const ID = "ed63b22f-ca01-11f0-a33c-a99038a1fbbd";
+/** Wraps text the way bsnpr.com embeds it: escaped inside self.__next_f.push chunks, split anywhere. */
+const page = (payload: string) => {
+  const half = Math.floor(payload.length / 2);
+  return [payload.slice(0, half), payload.slice(half)].map((p) => `<script>self.__next_f.push([1,${JSON.stringify(p)}])</script>`).join("");
+};
+
+describe("sliceJson", () => {
+  it("reads an object and ignores braces inside strings", () => {
+    const text = 'x{"a":"}{","b":[1,{"c":2}]}tail';
+    expect(sliceJson(text, 1)).toEqual({ a: "}{", b: [1, { c: 2 }] });
+  });
+});
+
+describe("parseBsnPlayer", () => {
+  it("reads season and career numbers, skipping small references to the same id", () => {
+    const profile = {
+      providerId: ID,
+      name: "Jezreel de Jesús",
+      avatarUrl: "https://images.dc.connect.sportradar.com/b12pt/abc?size=400",
+      seasonsCount: 13,
+      firstYear: 2013,
+      lastYear: 2026,
+      season: { year: 2026, playoffs: false, stats: { games: 29, pointsAvg: 20, reboundsTotalAvg: 2.86, assistsAvg: 4.17 } },
+      career: {
+        games: 328,
+        pointsAvg: 16.408,
+        reboundsTotalAvg: 3.119,
+        assistsAvg: 3.7497,
+        fieldGoalsPercentage: 0.4781,
+        threePointersPercentage: 0.36405,
+        freeThrowsPercentage: 0.8348,
+      },
+    };
+    const html = page(`1:["$",{"providerId":"${ID}","name":"ref"}]\n2:${JSON.stringify(profile)}`);
+    expect(parseBsnPlayer(html, ID)).toEqual({
+      photo: "https://images.dc.connect.sportradar.com/b12pt/abc?size=800",
+      season: { year: 2026, games: 29, ppg: 20, rpg: 2.9, apg: 4.2 },
+      career: { firstYear: 2013, lastYear: 2026, seasons: 13, games: 328, ppg: 16.4, rpg: 3.1, apg: 3.7, fgPct: 47.8, threePct: 36.4, ftPct: 83.5 },
+    });
+  });
+
+  it("returns null when the profile isn't there", () => {
+    expect(parseBsnPlayer("<html></html>", ID)).toBeNull();
+  });
+});
+
+describe("parseBsnRoster", () => {
+  it("reads names, ids and season averages", () => {
+    const html = page(`{"roster":[{"name":"Jezreel de Jesús","games":29,"ppg":20,"rpg":2.86,"apg":4.17,"href":"/jugadores/${ID}"}]}`);
+    expect(parseBsnRoster(html)).toEqual([{ id: ID, name: "Jezreel de Jesús", games: 29, ppg: 20, rpg: 2.9, apg: 4.2 }]);
+  });
+});
+
+describe("bsnPhoto", () => {
+  it("only accepts BSN's photo host", () => {
+    expect(bsnPhoto("https://evil.example.com/x.png")).toBeNull();
+    expect(bsnPhoto(null)).toBeNull();
+  });
+});
+
+describe("bsnIdFrom", () => {
+  it("takes the id from a profile link", () => {
+    expect(bsnIdFrom(`https://www.bsnpr.com/jugadores/${ID.toUpperCase()}?tab=carrera`)).toBe(ID);
+    expect(bsnIdFrom("not a link")).toBeNull();
+  });
+});
+
+describe("matchBsnRoster", () => {
+  const roster = [
+    "Jezreel de Jesús",
+    "Jalen Bernard Crutcher",
+    "Alejandro Vázquez",
+    "Christian M. Negron",
+    "Fernando Caballero Acevedo",
+    "Kenneth Santos Vélez",
+    "Jampier Lezcano",
+    "Jared Ruiz",
+  ].map((name) => ({ name }));
+
+  it.each([
+    ["Jezreel De Jesus", "Jezreel de Jesús"],
+    ["Jalen Crutcher", "Jalen Bernard Crutcher"],
+    ["Alejandro Vasquez", "Alejandro Vázquez"],
+    ["Christian Negrón", "Christian M. Negron"],
+    ["Fernando Caballero", "Fernando Caballero Acevedo"],
+    ["Kenneth Santos", "Kenneth Santos Vélez"],
+    ["Janpier Lezcano", "Jampier Lezcano"],
+  ])("matches %s to %s", (ours, theirs) => {
+    expect(matchBsnRoster(ours, roster)?.name).toBe(theirs);
+  });
+
+  it("does not guess when nobody fits", () => {
+    expect(matchBsnRoster("Michael Devoe", roster)).toBeNull();
+    expect(matchBsnRoster("Jared", roster)).toBeNull();
+  });
+});
+
+describe("parseBsnTeamSeason / bsnTeamAverages", () => {
+  it("reads the latest season's games from its record", () => {
+    const html = page(`{"seasons":[{"year":2025,"record":"20–14"},{"year":2026,"team":0,"record":"15–19"}]}`);
+    expect(parseBsnTeamSeason(html)).toEqual({ year: 2026, games: 34 });
+  });
+
+  it("works out team per-game averages from player lines", () => {
+    const roster = [
+      { id: "a", name: "A", games: 34, ppg: 20, rpg: 5, apg: 4 },
+      { id: "b", name: "B", games: 17, ppg: 10, rpg: 8, apg: null },
+    ];
+    expect(bsnTeamAverages(roster, 34)).toEqual({ ppg: 25, rpg: 9, apg: 4 });
+    expect(bsnTeamAverages([], 34)).toBeNull();
+  });
+});
+
+describe("parseBsnGame", () => {
+  const GAME = "abe8a670-844c-11f1-81cc-210305badeec";
+  const LOGO = "https://bucketeer-ae1dd3bd-bbd2-4868-9768-9ee97911ae0e.s3.amazonaws.com/public/team-logos/x/aguada.webp";
+  const line = (pts: number, reb: number, ast: number, extra: object = {}) => ({
+    __typename: "MatchPlayerBoxscoreType",
+    participated: true,
+    minutes: 30,
+    points: pts,
+    reboundsTotal: reb,
+    assists: ast,
+    fieldGoalsMade: 5,
+    fieldGoalsAttempted: 10,
+    ...extra,
+  });
+  const center = {
+    __typename: "MatchCenterType",
+    providerMatchId: GAME,
+    match: {
+      startAt: "2026-07-30 00:00:00+00:00",
+      status: "COMPLETE",
+      uiState: "final",
+      homeTeam: { code: "AGU", name: "Santeros de Aguada", nickname: "Santeros", score: "100" },
+      visitorTeam: { code: "PON", name: "Leones de Ponce", nickname: "Leones", score: "89" },
+      venue: { name: "Coliseo Ismael Chavalillo Delgado" },
+    },
+    periods: {
+      periods: [
+        { periodType: "REGULAR", homeTeam: { score: 25 }, visitorTeam: { score: 25 } },
+        { periodType: "REGULAR", homeTeam: { score: 27 }, visitorTeam: { score: 23 } },
+        { periodType: "REGULAR", homeTeam: { score: 21 }, visitorTeam: { score: 18 } },
+        { periodType: "REGULAR", homeTeam: { score: 27 }, visitorTeam: { score: 23 } },
+      ],
+    },
+    teamsBoxscore: { homeTeamBoxscore: { points: 100, pointsInThePaint: 58 }, visitorTeamBoxscore: { points: 89, pointsInThePaint: 46 } },
+    homePlayersBoxscore: [{ player: { providerId: ID, fullName: "Joel Soriano", shirtNumber: "25" }, boxscore: line(32, 9, 1) }],
+    visitorPlayersBoxscore: [
+      { player: { fullName: "Jezreel de Jesús", shirtNumber: "3", playingPosition: "G" }, boxscore: line(24, 3, 7) },
+      { player: { fullName: "Ismael Romero", shirtNumber: "8" }, boxscore: line(12, 11, 7) },
+      { player: { fullName: "Banco" }, boxscore: { participated: false } },
+    ],
+    playByPlay: [{ description: "{not}[json]" }],
+  };
+  const html = page(
+    `0:{"teams":[{"code":"AGU","logoUrl":"${LOGO}"},{"code":"PON","logoUrl":"https://evil.example/x.webp"}]}\n` +
+      `32:["$","$L39",null,{"providerMatchId":"${GAME}","initialData":${JSON.stringify(center)}}]`,
+  );
+
+  it("reads score, periods, totals, players and logos", () => {
+    const g = parseBsnGame(html);
+    expect(g).toMatchObject({
+      id: GAME,
+      date: "2026-07-30T00:00:00.000Z",
+      final: true,
+      venue: "Coliseo Ismael Chavalillo Delgado",
+      overtime: [false, false, false, false],
+    });
+    expect(g?.home).toMatchObject({ code: "AGU", nickname: "Santeros", logo: LOGO, score: 100, periods: [25, 27, 21, 27] });
+    expect(g?.home.totals.paint).toBe(58);
+    expect(g?.visitor.logo).toBeNull();
+    expect(g?.visitor.players.map((p) => [p.name, p.number, p.played, p.line.pts])).toEqual([
+      ["Jezreel de Jesús", "3", true, 24],
+      ["Ismael Romero", "8", true, 12],
+      ["Banco", null, false, 0],
+    ]);
+    expect(g?.home.players[0].id).toBe(ID);
+  });
+
+  it("sees the game from the Leones' side and picks their leaders", () => {
+    const g = parseBsnGame(html)!;
+    const v = leonesView(g);
+    expect(v).toMatchObject({ home: false, result: "L" });
+    expect(v?.us.code).toBe("PON");
+    expect(gameLeaders(v!.us).map((l) => [l.key, l.player.name])).toEqual([
+      ["pts", "Jezreel de Jesús"],
+      ["reb", "Ismael Romero"],
+      ["ast", "Jezreel de Jesús"],
+    ]);
+  });
+
+  it("returns null without a match center", () => {
+    expect(parseBsnGame(page("nothing here"))).toBeNull();
+  });
+});
+
+describe("parseBsnRecentGames", () => {
+  it("lists recent game ids in page order, once each", () => {
+    const a = "abc08f95-844c-11f1-8184-2d2ac9558a27";
+    const b = "abc9badb-844c-11f1-8a50-b15647f73d4d";
+    expect(parseBsnRecentGames(page(`["$","$L16","recent-calendar-${a}",{}],["$","$L16","recent-calendar-${b}",{}],"recent-calendar-${a}"`))).toEqual([a, b]);
+  });
+});
+
+describe("bsnLogo", () => {
+  it("only accepts BSN's logo bucket", () => {
+    expect(bsnLogo("https://bucketeer-ae1dd3bd-bbd2-4868-9768-9ee97911ae0e.s3.amazonaws.com/public/team-logos/a.webp")).not.toBeNull();
+    expect(bsnLogo("https://bucketeer-ae1dd3bd-bbd2-4868-9768-9ee97911ae0e.s3.amazonaws.com/private/a.webp")).toBeNull();
+    expect(bsnLogo("https://example.com/public/team-logos/a.webp")).toBeNull();
+  });
+});

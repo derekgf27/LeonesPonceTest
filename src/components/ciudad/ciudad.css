@@ -1,0 +1,270 @@
+/*
+ * "Ciudad Señorial" theme — the whole site. Base colours, focus ring and article
+ * typography live in app/globals.css; this file holds the theme's components.
+ */
+
+:root {
+  --cd-paper: var(--color-bone);
+  --cd-paper-deep: #e9e0d0;
+  --cd-ink: var(--color-ink);
+  --cd-rule: rgb(11 11 12 / 0.9);
+  --cd-hair: rgb(11 11 12 / 0.22);
+}
+
+/* Height of the fixed sponsor ribbon (0 when absent or collapsed to its tab). */
+:root {
+  --ribbon-h: 0px;
+  /* Announcement bar above the header (min-h-11 + 1px border); 0 once dismissed. */
+  --announce-h: 0px;
+}
+:root:has([data-announcement]) {
+  --announce-h: calc(2.75rem + 1px);
+}
+:root:has([data-ciudad-ribbon]:not([data-collapsed])) {
+  /* h-20 / sm:h-24 + 3px crimson top border (keep in step with SponsorRibbon) */
+  --ribbon-h: calc(5rem + 3px);
+}
+@media (min-width: 40rem) {
+  :root:has([data-ciudad-ribbon]:not([data-collapsed])) {
+    --ribbon-h: calc(6rem + 3px);
+  }
+}
+
+/* Keep the footer clear of the fixed sponsor ribbon. */
+:root:has([data-ciudad-ribbon]) body {
+  padding-bottom: calc(var(--ribbon-h) + env(safe-area-inset-bottom));
+}
+
+/* The home hero already ends on the skyline; don't repeat it above the footer there. */
+:root:has([data-home]) [data-footer-skyline] {
+  display: none;
+}
+
+/* Panel alerts: fade in; success flashes fade out (see components/panel/Alert.tsx). */
+@keyframes cd-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes cd-alert-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.cd-alert-in {
+  animation: cd-alert-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cd-alert-out {
+  animation: cd-alert-out 0.4s ease-in forwards;
+}
+
+/* Focus on dark or crimson surfaces: bone ring. */
+.cd-dark :focus-visible,
+.cd-crimson :focus-visible {
+  outline-color: var(--color-bone);
+}
+
+/* Component rules live in a layer so Tailwind utilities (absolute, inset-*, …) still win. */
+@layer components {
+  /* Hairline rules */
+  .cd-rule-double {
+    border-top: 3px solid var(--cd-rule);
+    box-shadow: 0 4px 0 -3px var(--cd-paper), 0 5px 0 -3px var(--cd-rule);
+  }
+
+  /* Framed print: square photo panel mounted in a thin ink frame with a paper margin. */
+  .cd-panel {
+    overflow: hidden;
+  }
+  .cd-mount {
+    border: 1px solid var(--cd-rule);
+    padding: 0.4rem;
+    background-color: var(--cd-paper);
+    transition:
+      box-shadow 0.25s ease,
+      transform 0.25s ease;
+  }
+  .cd-reveal:hover .cd-mount,
+  .cd-reveal:focus-visible .cd-mount,
+  .cd-reveal:focus-within .cd-mount {
+    box-shadow: 6px 6px 0 var(--color-crimson);
+  }
+
+  /* Photo wrapper (full colour). Hover/focus gives a slight zoom. */
+  .cd-duo {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--cd-paper-deep);
+  }
+  .cd-duo img {
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cd-reveal:hover .cd-duo img,
+  .cd-reveal:focus-visible .cd-duo img,
+  .cd-reveal:focus-within .cd-duo img {
+    transform: scale(1.035);
+  }
+
+  /* Ticket stub: notches on both edges at the perforation line. */
+  .cd-ticket {
+    --perf: calc(100% - 4.75rem);
+    -webkit-mask:
+      radial-gradient(circle 12px at 0 var(--perf), #0000 96%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 12px at 100% var(--perf), #0000 96%, #000) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle 12px at 0 var(--perf), #0000 96%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 12px at 100% var(--perf), #0000 96%, #000) right / 51% 100% no-repeat;
+  }
+  .cd-misregister {
+    filter: drop-shadow(8px 8px 0 var(--color-crimson));
+  }
+
+  /* Stamp labels */
+  .cd-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    border: 2px solid currentColor;
+    padding: 0.25em 0.6em 0.2em;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 0.8125rem;
+    letter-spacing: 0.16em;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+
+  /* Headline reveal */
+  .cd-rise {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.04em;
+    /* Headroom so tall caps (e.g. the Times fallback while the font loads) aren't clipped at leading 0.8; the negative margin keeps the layout unchanged. */
+    padding-top: 0.15em;
+    margin-top: -0.15em;
+  }
+  .cd-rise > span {
+    display: block;
+    animation: cd-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--d, 0s);
+  }
+  @keyframes cd-rise {
+    from {
+      transform: translateY(105%);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  /* Banners hang from the rafter line */
+  .cd-banner {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+  }
+
+  /* Sponsor ribbon marquee */
+  .cd-marquee {
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+  }
+  .cd-marquee-track {
+    display: flex;
+    width: max-content;
+    animation: cd-marquee var(--cd-marquee-duration, 60s) linear infinite;
+  }
+  .cd-marquee:hover .cd-marquee-track,
+  .cd-marquee:focus-within .cd-marquee-track {
+    animation-play-state: paused;
+  }
+  @keyframes cd-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+/* Claw marks that "rake" on: a mask sweeps along the slash direction (top-right → bottom-left).
+   At rest --claw is past 100%, so the marks are fully drawn; the animation replays the draw. */
+@property --claw {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 120%;
+}
+.cd-claw {
+  -webkit-mask-image: linear-gradient(to bottom left, #000 calc(var(--claw) - 14%), transparent var(--claw));
+  mask-image: linear-gradient(to bottom left, #000 calc(var(--claw) - 14%), transparent var(--claw));
+}
+/* Once, when the element appears (player profile disc). */
+.cd-claw-in {
+  animation: cd-claw-draw 0.6s cubic-bezier(0.25, 1, 0.5, 1) 0.35s both;
+}
+/* Every hover/focus of a .cd-reveal card (roster cards). */
+.cd-claw-hover {
+  transition: opacity 0.3s ease;
+}
+.cd-reveal:hover .cd-claw-hover,
+.cd-reveal:focus-visible .cd-claw-hover {
+  animation: cd-claw-draw 0.45s cubic-bezier(0.25, 1, 0.5, 1) both;
+  opacity: 0.45;
+}
+@keyframes cd-claw-draw {
+  from {
+    --claw: 0%;
+    translate: 5% -5%;
+  }
+  to {
+    --claw: 120%;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cd-rise > span {
+    animation: none;
+  }
+  .cd-claw-in,
+  .cd-reveal:hover .cd-claw-hover,
+  .cd-reveal:focus-visible .cd-claw-hover {
+    animation: none;
+  }
+  .cd-marquee {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .cd-marquee-track {
+    animation: none;
+  }
+  .cd-marquee-dup {
+    display: none;
+  }
+  .cd-duo img {
+    transition: none;
+  }
+}
+
+/* Roster spotlight: the new player's photo fades in when the selection changes. */
+.cd-fade-in {
+  animation: cd-fade-in 0.35s ease both;
+}
+@keyframes cd-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cd-fade-in {
+    animation: none;
+  }
+}

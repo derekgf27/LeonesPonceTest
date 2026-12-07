@@ -1,0 +1,470 @@
+/**
+ * Pure helpers for reading player stats out of bsnpr.com pages (used with BSN's
+ * written permission). The pages are Next.js apps that embed their data as
+ * React Server Component chunks (`self.__next_f.push([1,"…"])`); we join those
+ * chunks and read the JSON objects we need. No network here, so it's testable.
+ */
+import type { PlayerCareer } from "@/lib/types";
+
+/** Joins the page's RSC chunks into one string of (mostly JSON) text. */
+export function rscText(html: string): string {
+  const out: string[] = [];
+  for (const m of html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)) {
+    try {
+      out.push(JSON.parse(m[1]) as string);
+    } catch {
+      // skip a malformed chunk rather than lose the whole page
+    }
+  }
+  return out.join("");
+}
+
+/** The JSON object or array that starts at `start` (a `{` or `[`), or null. Respects strings. */
+export function sliceJson(text: string, start: number): unknown {
+  const open = text[start];
+  if (open !== "{" && open !== "[") return null;
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") depth++;
+    else if (ch === "}" || ch === "]") {
+      depth--;
+      if (depth === 0) {
+        try {
+          return JSON.parse(text.slice(start, i + 1));
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** BSN's aggregated stat block (only the fields we use). Percentages are 0–1. */
+type BsnStats = {
+  games?: number;
+  pointsAvg?: number;
+  reboundsTotalAvg?: number;
+  assistsAvg?: number;
+  fieldGoalsPercentage?: number;
+  threePointersPercentage?: number;
+  freeThrowsPercentage?: number;
+};
+
+type BsnPlayerPage = {
+  providerId: string;
+  avatarUrl?: string | null;
+  seasonsCount?: number;
+  firstYear?: number;
+  lastYear?: number;
+  season?: { year?: number; playoffs?: boolean; stats?: BsnStats } | null;
+  career?: BsnStats | null;
+};
+
+/** Host of BSN's player headshots (allowed in next.config.ts images.remotePatterns). */
+export const BSN_PHOTO_HOST = "images.dc.connect.sportradar.com";
+
+/** BSN headshot at 800px (transparent PNG), or null if it isn't on the expected host. */
+export function bsnPhoto(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || u.hostname !== BSN_PHOTO_HOST) return null;
+    u.searchParams.set("size", "800");
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** BSN headshots are square cut-outs on a transparent background: show them whole (zoomed out), not cropped to fill. */
+export function isBsnPhoto(url: string | null | undefined) {
+  try {
+    return Boolean(url) && new URL(url as string).hostname === BSN_PHOTO_HOST;
+  } catch {
+    return false;
+  }
+}
+
+export type BsnPlayerStats = {
+  /** Official headshot (transparent background). */
+  photo: string | null;
+  /** Current regular season, per game. */
+  season: { year: number | null; games: number | null; ppg: number | null; rpg: number | null; apg: number | null } | null;
+  career: PlayerCareer | null;
+};
+
+const one = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) ? Math.round(n * 10) / 10 : null);
+const pct = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) ? Math.round(n * 1000) / 10 : null);
+const int = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) ? Math.round(n) : null);
+
+/** Reads one player's season and career numbers from their bsnpr.com profile page. */
+export function parseBsnPlayer(html: string, bsnId: string): BsnPlayerStats | null {
+  const text = rscText(html);
+  const marker = `{"providerId":"${bsnId}"`;
+  // The id appears in several small references; the profile object is the one that carries "career".
+  for (let at = text.indexOf(marker); at !== -1; at = text.indexOf(marker, at + 1)) {
+    const obj = sliceJson(text, at) as BsnPlayerPage | null;
+    if (!obj || !("career" in obj)) continue;
+    const c = obj.career;
+    const s = obj.season && !obj.season.playoffs ? obj.season : null;
+    return {
+      photo: bsnPhoto(obj.avatarUrl),
+      season: s?.stats
+        ? {
+            year: int(s.year),
+            games: int(s.stats.games),
+            ppg: one(s.stats.pointsAvg),
+            rpg: one(s.stats.reboundsTotalAvg),
+            apg: one(s.stats.assistsAvg),
+          }
+        : null,
+      career: c
+        ? {
+            firstYear: int(obj.firstYear),
+            lastYear: int(obj.lastYear),
+            seasons: int(obj.seasonsCount),
+            games: int(c.games),
+            ppg: one(c.pointsAvg),
+            rpg: one(c.reboundsTotalAvg),
+            apg: one(c.assistsAvg),
+            fgPct: pct(c.fieldGoalsPercentage),
+            threePct: pct(c.threePointersPercentage),
+            ftPct: pct(c.freeThrowsPercentage),
+          }
+        : null,
+    };
+  }
+  return null;
+}
+
+export type BsnRosterEntry = { id: string; name: string; games: number | null; ppg: number | null; rpg: number | null; apg: number | null };
+
+/** The current roster (name, BSN id, season averages) from the team's bsnpr.com franchise page. */
+export function parseBsnRoster(html: string): BsnRosterEntry[] {
+  const text = rscText(html);
+  const at = text.indexOf('"roster":[');
+  if (at === -1) return [];
+  const rows = sliceJson(text, at + '"roster":'.length);
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((r: { name?: string; href?: string; games?: number; ppg?: number; rpg?: number; apg?: number }) => {
+    const id = bsnIdFrom(r.href ?? "");
+    return id && r.name ? [{ id, name: r.name, games: int(r.games), ppg: one(r.ppg), rpg: one(r.rpg), apg: one(r.apg) }] : [];
+  });
+}
+
+/** The franchise page's latest season line: year and games played (from its "W–L" record). */
+export function parseBsnTeamSeason(html: string): { year: number; games: number } | null {
+  const text = rscText(html);
+  const at = text.indexOf('"seasons":[{"year"');
+  if (at === -1) return null;
+  const rows = sliceJson(text, at + '"seasons":'.length);
+  if (!Array.isArray(rows)) return null;
+  const latest = (rows as { year?: number; record?: string }[])
+    .filter((r) => typeof r.year === "number")
+    .sort((a, b) => (b.year ?? 0) - (a.year ?? 0))[0];
+  const m = latest?.record?.match(/(\d+)\D+(\d+)/);
+  if (!latest?.year || !m) return null;
+  return { year: latest.year, games: Number(m[1]) + Number(m[2]) };
+}
+
+/**
+ * Team per-game averages from the roster's player lines: each player's average × games, summed, over team games.
+ * Matches BSN's own team figure (e.g. 92.4 points per game in 2026).
+ */
+export function bsnTeamAverages(roster: BsnRosterEntry[], teamGames: number) {
+  if (!roster.length || teamGames <= 0) return null;
+  const total = (k: "ppg" | "rpg" | "apg") => roster.reduce((s, r) => s + (r[k] ?? 0) * (r.games ?? 0), 0);
+  return { ppg: one(total("ppg") / teamGames), rpg: one(total("rpg") / teamGames), apg: one(total("apg") / teamGames) };
+}
+
+/** The player UUID from a bsnpr.com profile link (or a bare id). */
+export function bsnIdFrom(value: string): string | null {
+  return value.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0].toLowerCase() ?? null;
+}
+
+const tokens = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/["'“”].*?["'“”]/g, " ")
+    .split(/[^a-z]+/)
+    .filter((t) => t.length > 1);
+
+/** True when a and b differ by at most one letter (substitution, insertion or deletion). */
+function nearly(a: string, b: string) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+/**
+ * Finds a site player on BSN's roster by name. Tolerates accents, middle names and initials,
+ * second surnames and one-letter spelling differences ("Vasquez"/"Vázquez", "Janpier"/"Jampier").
+ * Same first name and a matching surname; returns null unless exactly one entry fits.
+ */
+export function matchBsnRoster<T extends { name: string }>(name: string, roster: T[]): T | null {
+  const [first, ...rest] = tokens(name);
+  if (!first || !rest.length) return null;
+  const fits = roster.filter((r) => {
+    const [rFirst, ...rRest] = tokens(r.name);
+    return Boolean(rFirst) && nearly(first, rFirst) && rest.some((t) => rRest.some((u) => nearly(t, u)));
+  });
+  return fits.length === 1 ? fits[0] : null;
+}
+
+/* ── Games (box scores) ─────────────────────────────────────────────────── */
+
+/** Host of BSN's team logos (allowed in next.config.ts images.remotePatterns). */
+export const BSN_LOGO_HOST = "bucketeer-ae1dd3bd-bbd2-4868-9768-9ee97911ae0e.s3.amazonaws.com";
+
+/** A BSN team logo URL, or null if it isn't on the expected host and path. */
+export function bsnLogo(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === BSN_LOGO_HOST && u.pathname.startsWith("/public/team-logos/")
+      ? u.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One box score line (a player's or a team's). Counts are 0 when BSN leaves them out. */
+export type BoxLine = {
+  min: number | null;
+  pts: number;
+  reb: number;
+  oreb: number;
+  dreb: number;
+  ast: number;
+  stl: number;
+  blk: number;
+  tov: number;
+  pf: number;
+  fgm: number;
+  fga: number;
+  tpm: number;
+  tpa: number;
+  ftm: number;
+  fta: number;
+  plusMinus: number | null;
+};
+
+export type BsnGamePlayer = {
+  id: string | null;
+  name: string;
+  number: string | null;
+  position: string | null;
+  /** False for players who didn't get in the game. */
+  played: boolean;
+  line: BoxLine;
+};
+
+export type BsnGameTeam = {
+  /** BSN team code, e.g. "PON". */
+  code: string;
+  /** Full name, e.g. "Santeros de Aguada". */
+  name: string;
+  /** Short name, e.g. "Santeros". */
+  nickname: string;
+  logo: string | null;
+  score: number;
+  /** Points per period, in order (regulation quarters, then overtimes). */
+  periods: number[];
+  totals: BoxLine & {
+    paint: number | null;
+    fastBreak: number | null;
+    bench: number | null;
+    offTurnovers: number | null;
+    secondChance: number | null;
+    biggestLead: number | null;
+  };
+  players: BsnGamePlayer[];
+};
+
+export type BsnGame = {
+  id: string;
+  /** Tip-off, ISO 8601. */
+  date: string;
+  final: boolean;
+  venue: string | null;
+  /** One entry per period: true for overtime. */
+  overtime: boolean[];
+  home: BsnGameTeam;
+  visitor: BsnGameTeam;
+};
+
+type RawBox = Partial<Record<
+  | "minutes" | "points" | "reboundsTotal" | "offensiveRebounds" | "defensiveRebounds" | "assists" | "steals" | "blocks"
+  | "turnovers" | "foulsPersonal" | "fieldGoalsMade" | "fieldGoalsAttempted" | "threePointersMade"
+  | "threePointersAttempted" | "freeThrowsMade" | "freeThrowsAttempted" | "plusMinusPoints" | "pointsInThePaint"
+  | "pointsFastBreak" | "pointsFromBench" | "pointsFromTurnover" | "pointsSecondChance" | "biggestLead",
+  number | null
+>> & { participated?: boolean | null };
+type RawTeam = { code?: string; name?: string; nickname?: string; score?: string | number | null };
+type RawPeriod = { periodType?: string; homeTeam?: { score?: number | null }; visitorTeam?: { score?: number | null } };
+type RawPlayer = {
+  player?: { providerId?: string; fullName?: string; name?: string; shirtNumber?: string | null; playingPosition?: string | null };
+  boxscore?: RawBox | null;
+};
+type RawCenter = {
+  providerMatchId?: string;
+  match?: { startAt?: string; status?: string; uiState?: string; homeTeam?: RawTeam; visitorTeam?: RawTeam; venue?: { name?: string } | null };
+  periods?: { periods?: RawPeriod[] } | null;
+  teamsBoxscore?: { homeTeamBoxscore?: RawBox | null; visitorTeamBoxscore?: RawBox | null } | null;
+  homePlayersBoxscore?: RawPlayer[] | null;
+  visitorPlayersBoxscore?: RawPlayer[] | null;
+};
+
+const n0 = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? n : 0);
+const nOrNull = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? n : null);
+
+function boxLine(b: RawBox | null | undefined): BoxLine {
+  return {
+    min: nOrNull(b?.minutes),
+    pts: n0(b?.points),
+    reb: n0(b?.reboundsTotal),
+    oreb: n0(b?.offensiveRebounds),
+    dreb: n0(b?.defensiveRebounds),
+    ast: n0(b?.assists),
+    stl: n0(b?.steals),
+    blk: n0(b?.blocks),
+    tov: n0(b?.turnovers),
+    pf: n0(b?.foulsPersonal),
+    fgm: n0(b?.fieldGoalsMade),
+    fga: n0(b?.fieldGoalsAttempted),
+    tpm: n0(b?.threePointersMade),
+    tpa: n0(b?.threePointersAttempted),
+    ftm: n0(b?.freeThrowsMade),
+    fta: n0(b?.freeThrowsAttempted),
+    plusMinus: nOrNull(b?.plusMinusPoints),
+  };
+}
+
+function gameTeam(
+  team: RawTeam | undefined,
+  box: RawBox | null | undefined,
+  players: RawPlayer[] | null | undefined,
+  periods: number[],
+  logos: Map<string, string>,
+): BsnGameTeam | null {
+  if (!team?.code || !team.name) return null;
+  const score = Number(team.score);
+  return {
+    code: team.code,
+    name: team.name,
+    nickname: team.nickname || team.name,
+    logo: logos.get(team.code) ?? null,
+    score: Number.isFinite(score) ? score : n0(box?.points),
+    periods,
+    totals: {
+      ...boxLine(box),
+      paint: nOrNull(box?.pointsInThePaint),
+      fastBreak: nOrNull(box?.pointsFastBreak),
+      bench: nOrNull(box?.pointsFromBench),
+      offTurnovers: nOrNull(box?.pointsFromTurnover),
+      secondChance: nOrNull(box?.pointsSecondChance),
+      biggestLead: nOrNull(box?.biggestLead),
+    },
+    players: (players ?? []).flatMap((p) => {
+      const name = p.player?.fullName || p.player?.name;
+      if (!name) return [];
+      const line = boxLine(p.boxscore);
+      return [
+        {
+          id: bsnIdFrom(p.player?.providerId ?? ""),
+          name,
+          number: p.player?.shirtNumber ?? null,
+          position: p.player?.playingPosition ?? null,
+          played: p.boxscore?.participated ?? (line.min ?? 0) > 0,
+          line,
+        },
+      ];
+    }),
+  };
+}
+
+/** Reads a game (score by period, team totals, every player's line) from its bsnpr.com /partidos page. */
+export function parseBsnGame(html: string): BsnGame | null {
+  const text = rscText(html);
+  const at = text.indexOf('"initialData":{"__typename":"MatchCenterType"');
+  if (at === -1) return null;
+  const data = sliceJson(text, at + '"initialData":'.length) as RawCenter | null;
+  const m = data?.match;
+  const id = bsnIdFrom(data?.providerMatchId ?? "");
+  const when = m?.startAt ? new Date(m.startAt.replace(" ", "T")) : null;
+  if (!data || !m || !id || !when || Number.isNaN(when.getTime())) return null;
+
+  const logos = new Map<string, string>();
+  for (const l of text.matchAll(/\{"code":"([A-Z]{2,4})","logoUrl":"([^"]+)"/g)) {
+    const url = bsnLogo(l[2]);
+    if (url && !logos.has(l[1])) logos.set(l[1], url);
+  }
+  const periods = data.periods?.periods ?? [];
+  const home = gameTeam(m.homeTeam, data.teamsBoxscore?.homeTeamBoxscore, data.homePlayersBoxscore, periods.map((p) => n0(p.homeTeam?.score)), logos);
+  const visitor = gameTeam(m.visitorTeam, data.teamsBoxscore?.visitorTeamBoxscore, data.visitorPlayersBoxscore, periods.map((p) => n0(p.visitorTeam?.score)), logos);
+  if (!home || !visitor) return null;
+  return {
+    id,
+    date: when.toISOString(),
+    final: m.status === "COMPLETE" || m.uiState === "final",
+    venue: m.venue?.name || null,
+    overtime: periods.map((p) => (p.periodType ?? "REGULAR") !== "REGULAR"),
+    home,
+    visitor,
+  };
+}
+
+/** Game ids from a team page's "Últimos resultados" strip, newest first. */
+export function parseBsnRecentGames(html: string): string[] {
+  const ids = [...rscText(html).matchAll(/"recent-calendar-([0-9a-f-]{36})"/g)].map((m) => m[1].toLowerCase());
+  return [...new Set(ids)];
+}
+
+/** BSN code of the Leones. */
+export const LEONES_CODE = "PON";
+
+/** The game from the Leones' side: us, them, home or away, result. Null if the Leones didn't play in it. */
+export function leonesView(game: BsnGame) {
+  const home = game.home.code === LEONES_CODE;
+  if (!home && game.visitor.code !== LEONES_CODE) return null;
+  const us = home ? game.home : game.visitor;
+  const them = home ? game.visitor : game.home;
+  return { home, us, them, result: game.final ? (us.score > them.score ? ("W" as const) : ("L" as const)) : null };
+}
+
+export type GameLeader = { key: "pts" | "reb" | "ast"; player: BsnGamePlayer };
+
+/** A team's top scorer, rebounder and passer in one game (first listed wins ties; skipped when nobody has any). */
+export function gameLeaders(team: BsnGameTeam): GameLeader[] {
+  return (["pts", "reb", "ast"] as const).flatMap((key) => {
+    const best = team.players.reduce<BsnGamePlayer | null>((a, p) => (p.line[key] > (a?.line[key] ?? 0) ? p : a), null);
+    return best ? [{ key, player: best }] : [];
+  });
+}
