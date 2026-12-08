@@ -11,10 +11,7 @@ export function StoreComingSoon({ social }: { social: SiteSettings["social"] }) 
   return (
     <section aria-labelledby="tienda-pronto" className="container-x pb-16 lg:pb-24">
       <div className="mx-auto max-w-3xl border-[3px] border-ink bg-white px-6 py-12 text-center shadow-[8px_8px_0_var(--color-crimson)] sm:px-12 sm:py-16">
-        <p className="text-sm font-bold tracking-[0.2em] text-crimson uppercase">
-          <Tx es="Muy pronto" en="Coming soon" />
-        </p>
-        <h2 id="tienda-pronto" className="mt-3 font-wordmark text-5xl uppercase sm:text-6xl">
+        <h2 id="tienda-pronto" className="font-wordmark text-5xl uppercase sm:text-6xl">
           <Tx es="La tienda abre pronto" en="The store opens soon" />
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink/80">
