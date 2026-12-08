@@ -191,7 +191,7 @@ function StorePanel({ storeHref }: { storeHref: string | null }) {
             href={shopPath("hero-pronto")}
             className="group inline-flex min-h-11 w-full items-center justify-center gap-2 bg-crimson px-5 text-sm font-bold tracking-[0.14em] text-white uppercase shadow-[4px_4px_0_var(--color-ink)] transition hover:-translate-y-0.5"
           >
-            <Tx es="Abre muy pronto" en="Opening soon" />
+            <Tx es="Abre pronto" en="Opening soon" />
             <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
           </Link>
         )}

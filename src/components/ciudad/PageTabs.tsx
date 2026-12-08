@@ -71,7 +71,7 @@ export function PageTabs({ tabs, label }: { tabs: PageTab[]; label: string }) {
         <div
           role="tablist"
           aria-label={label}
-          className="container-x flex gap-6 overflow-x-auto sm:gap-10"
+          className="container-x flex gap-6 overflow-x-auto overflow-y-hidden sm:gap-10"
         >
           {tabs.map((t, i) => {
             const on = t.id === active;
@@ -90,7 +90,7 @@ export function PageTabs({ tabs, label }: { tabs: PageTab[]; label: string }) {
                 onClick={() => open(t.id)}
                 onKeyDown={(e) => onKeyDown(e, i)}
                 className={clsx(
-                  "-mb-px min-h-14 shrink-0 border-b-[3px] font-wordmark text-2xl uppercase transition-colors sm:text-3xl",
+                  "min-h-14 shrink-0 border-b-[3px] font-wordmark text-2xl uppercase transition-colors sm:text-3xl",
                   on
                     ? "border-crimson text-ink"
                     : "border-transparent text-ink/70 hover:text-ink",

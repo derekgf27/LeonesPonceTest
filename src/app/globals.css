@@ -89,6 +89,14 @@
     color-scheme: light;
   }
 
+  /* Desktop runs a touch smaller (like 90% browser zoom); phones and tablets keep full-size text.
+     Breakpoints are unaffected: media queries measure rem against the browser default, not this. */
+  @media (min-width: 64rem) {
+    html {
+      font-size: 90%;
+    }
+  }
+
   body {
     @apply bg-bone font-sans text-base leading-relaxed text-ink antialiased;
   }
