@@ -57,7 +57,6 @@ export const metadata: Metadata = {
     images: [SHARE_IMAGE],
   },
   twitter: { card: "summary_large_image", site: "@leonesponcebsn" },
-  icons: { icon: "/brand/logo-mascot.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#0b0b0c" };
