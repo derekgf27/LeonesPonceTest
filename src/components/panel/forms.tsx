@@ -111,8 +111,7 @@ export function DeleteButton({ action, id, label = "Borrar" }: { action: (f: For
  */
 const SHARED_PASSWORD_LOGIN = false;
 
-/** masterHint: the master-key login works right now (first setup or recovery), so mention it. */
-export function LoginForm({ masterHint = false }: { masterHint?: boolean }) {
+export function LoginForm() {
   const [state, action] = useActionState(login, INITIAL);
   return (
     <form action={action} className="mx-auto mt-8 grid max-w-sm gap-4 text-left">
@@ -130,9 +129,6 @@ export function LoginForm({ masterHint = false }: { masterHint?: boolean }) {
         </label>
         <input id="pw" name="password" type="password" autoComplete="current-password" required className={inputCls} />
       </div>
-      {!SHARED_PASSWORD_LOGIN && masterHint ? (
-        <p className="text-sm text-ink/75">Administrador sin cuenta: deja el correo vacío y usa la clave maestra.</p>
-      ) : null}
       <div className="mt-2">
         <ErrorNote error={state.error} />
       </div>
