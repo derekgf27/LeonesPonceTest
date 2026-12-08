@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ArrowIcon } from "@/components/icons";
 import { Tx } from "@/components/ciudad/T";
 import { PreviewNotice, StoreCatalog } from "@/components/tienda/StoreCatalog";
+import { StoreComingSoon } from "@/components/tienda/StoreComingSoon";
 import { TiendaHero } from "@/components/tienda/TiendaHero";
 import { getAcSportsProducts } from "@/lib/acsports";
 import { getSettings } from "@/lib/data";
@@ -22,6 +23,16 @@ type Params = Promise<{ utm_content?: string; producto?: string; cat?: string }>
 
 export default async function TiendaPage({ searchParams }: { searchParams: Params }) {
   const settings = await getSettings();
+
+  // Closed store (Sanity: Configuración → Boletos y tienda → "Tienda abierta"): a "coming soon" page, no catalog.
+  if (!settings.storeOpen) {
+    return (
+      <>
+        <TiendaHero />
+        <StoreComingSoon social={settings.social} />
+      </>
+    );
+  }
 
   return (
     <>

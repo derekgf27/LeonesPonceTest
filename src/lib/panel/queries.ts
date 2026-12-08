@@ -165,6 +165,8 @@ export type PanelPlayer = {
   name: string;
   slug: string;
   number: number | null;
+  /** Wears 00 (stored as number 0). */
+  doubleZero: boolean;
   position: string | null;
   isImport: boolean;
   active: boolean;
@@ -178,7 +180,7 @@ export type PanelPlayer = {
 };
 
 const PLAYER_FIELDS = `{
-  _id, name, "slug": slug.current, number, position, "isImport": coalesce(isImport, false), "active": active != false,
+  _id, name, "slug": slug.current, number, "doubleZero": coalesce(doubleZero, false), position, "isImport": coalesce(isImport, false), "active": active != false,
   height, weight, birthDate, hometown, nationality, college, "photoUrl": photo.asset->url
 }`;
 
@@ -186,7 +188,7 @@ export async function listPanelPlayers() {
   const client = getWriteClient();
   if (!client) return [];
   const players = await client.fetch<PanelPlayer[]>(
-    `*[_type == "player" && !(_id in path("drafts.**"))] | order(number asc, name asc)${PLAYER_FIELDS}`,
+    `*[_type == "player" && !(_id in path("drafts.**"))] | order(number asc, coalesce(doubleZero, false) desc, name asc)${PLAYER_FIELDS}`,
   );
   // Current roster first (GROQ can't order by a boolean expression); sort is stable, so number order holds.
   return players.sort((a, b) => Number(b.active) - Number(a.active));
@@ -200,14 +202,26 @@ export async function getPanelPlayer(id: string) {
 
 /* ---------- sponsors ---------- */
 
-export type PanelSponsor = { _id: string; name: string; tier: Sponsor["tier"]; url: string | null; order: number | null; logoUrl: string | null };
+export type PanelSponsor = {
+  _id: string;
+  name: string;
+  tier: Sponsor["tier"];
+  url: string | null;
+  order: number | null;
+  logoUrl: string | null;
+  active: boolean;
+};
 
-const SPONSOR_FIELDS = `{ _id, name, "tier": coalesce(tier, "oficial"), url, order, "logoUrl": coalesce(logo.asset->url, legacyLogoUrl) }`;
+const SPONSOR_FIELDS = `{ _id, name, "tier": coalesce(tier, "oficial"), url, order, "logoUrl": coalesce(logo.asset->url, legacyLogoUrl), "active": active != false }`;
 
 export async function listPanelSponsors() {
   const client = getWriteClient();
   if (!client) return [];
-  return client.fetch<PanelSponsor[]>(`*[_type == "sponsor" && !(_id in path("drafts.**"))] | order(order asc, name asc)${SPONSOR_FIELDS}`);
+  const sponsors = await client.fetch<PanelSponsor[]>(
+    `*[_type == "sponsor" && !(_id in path("drafts.**"))] | order(order asc, name asc)${SPONSOR_FIELDS}`,
+  );
+  // Current sponsors first; sort is stable, so the site's order holds.
+  return sponsors.sort((a, b) => Number(b.active) - Number(a.active));
 }
 
 export async function getPanelSponsor(id: string) {
@@ -238,13 +252,22 @@ export async function listPanelMedia() {
 
 /* ---------- accounts + activity (private "panel." documents) ---------- */
 
-export type PanelAccount = { _id: string; name: string; email: string; role: "admin" | "editor"; active: boolean; createdAt: string | null };
+export type PanelAccount = {
+  _id: string;
+  name: string;
+  email: string;
+  role: "admin" | "editor";
+  active: boolean;
+  /** Still on the temporary password an admin gave them. */
+  temporaryPassword: boolean;
+  createdAt: string | null;
+};
 
 export async function listPanelAccounts() {
   const client = getWriteClient();
   if (!client) return [];
   return client.fetch<PanelAccount[]>(
-    `*[_type == "panelUser"] | order(name asc){ _id, name, email, "role": coalesce(role, "editor"), "active": active != false, createdAt }`,
+    `*[_type == "panelUser"] | order(name asc){ _id, name, email, "role": coalesce(role, "editor"), "active": active != false, "temporaryPassword": mustChangePassword == true, createdAt }`,
   );
 }
 

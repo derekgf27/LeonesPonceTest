@@ -6,6 +6,13 @@ export const sponsor = defineType({
   type: "document",
   fields: [
     defineField({ name: "name", title: "Nombre", type: "string", validation: (r) => r.required() }),
+    defineField({
+      name: "active",
+      title: "Auspiciador actual",
+      description: "Desmarca para sacarlo del sitio sin borrarlo (por ejemplo, si no renovó).",
+      type: "boolean",
+      initialValue: true,
+    }),
     defineField({ name: "logo", title: "Logo", type: "image" }),
     defineField({ name: "legacyLogoUrl", title: "Logo importado", type: "url", readOnly: true, hidden: ({ value }) => !value }),
     defineField({ name: "url", title: "Sitio web", type: "url" }),
@@ -25,5 +32,8 @@ export const sponsor = defineType({
     }),
     defineField({ name: "order", title: "Orden", type: "number", initialValue: 10 }),
   ],
-  preview: { select: { title: "name", subtitle: "tier", media: "logo" } },
+  preview: {
+    select: { title: "name", tier: "tier", active: "active", media: "logo" },
+    prepare: ({ title, tier, active, media }) => ({ title, subtitle: active === false ? "Fuera del sitio" : tier, media }),
+  },
 });

@@ -29,7 +29,8 @@ export type PlayerStatLine = {
   name: string;
   /** Our player page, when the player is on the site's roster. */
   slug: string | null;
-  number: number | null;
+  /** Jersey number as worn ("00" is not "0"). */
+  number: string | null;
   games: number | null;
   mpg: number | null;
   ppg: number | null;

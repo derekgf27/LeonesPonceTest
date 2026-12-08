@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { BagIcon } from "@/components/icons";
 import { PrintifyProductDetail } from "@/components/tienda/PrintifyProductDetail";
@@ -48,6 +48,7 @@ async function PrintifyProductContent({
 }) {
   const { productId } = await params;
   const settings = await getSettings();
+  if (!settings.storeOpen) redirect("/tienda");
 
   if (!isPrintifyConfigured()) {
     return (

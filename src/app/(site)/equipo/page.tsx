@@ -14,6 +14,7 @@ import {
   getStaff,
   getTeamStats,
 } from "@/lib/data";
+import { jerseyOrder } from "@/lib/jersey";
 import { teamLeaders } from "@/lib/team-stats";
 import { Tx } from "@/components/ciudad/T";
 
@@ -37,7 +38,7 @@ export default async function EquipoPage() {
   // Offseason: this is last season's roster until the new one is announced.
   const past = offseason && season != null ? season : null;
   const sorted = [...players].sort(
-    (a, b) => (a.number ?? 999) - (b.number ?? 999),
+    (a, b) => jerseyOrder(a.number) - jerseyOrder(b.number),
   );
   const imports = sorted.filter((p) => p.isImport).length;
 
@@ -122,9 +123,10 @@ export default async function EquipoPage() {
         title={<Tx es="La manada" en="The pride" />}
         intro={
           past != null ? (
+            // Offseason: the Panel's roster is next season's (staff update it as players sign); averages are last season's.
             <Tx
-              es={`Roster de la temporada ${past}: ${sorted.length} jugadores${imports ? `, ${imports} refuerzos` : ""}. El roster de la próxima temporada se anuncia aquí.`}
-              en={`${past} season roster: ${sorted.length} players${imports ? `, ${imports} imports` : ""}. Next season's roster will be announced here.`}
+              es={`Roster ${past + 1}: ${sorted.length} jugadores${imports ? `, ${imports} refuerzos` : ""}. Los promedios son de la temporada ${past}.`}
+              en={`${past + 1} roster: ${sorted.length} players${imports ? `, ${imports} imports` : ""}. Averages are from the ${past} season.`}
             />
           ) : (
             <Tx

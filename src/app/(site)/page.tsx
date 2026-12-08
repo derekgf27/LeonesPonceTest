@@ -22,6 +22,14 @@ import { JsonLd, teamJsonLd } from "@/lib/structured-data";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
+/**
+ * Skip the dev-only "blocking route" check here. Everything this page reads is cached ("use cache") and
+ * `next build` prerenders it as static, but the home page pulls from Sanity, BSN and AC Sports at once: when those
+ * caches refill slowly (or one request fails) the dev check flags "uncached data" even though nothing is.
+ * Production is unaffected either way: visitors get the cached page while it refreshes in the background.
+ */
+export const instant = false;
+
 export default async function HomePage() {
   const [settings, posts, players, games, standings, products, now, results, bsnRecord] = await Promise.all([
     getSettings(),
@@ -49,7 +57,7 @@ export default async function HomePage() {
       <JsonLd data={teamJsonLd(Object.values(settings.social))} />
       <HomeCiudad
       next={next}
-      storeHref={shopPath("hero")}
+      storeHref={settings.storeOpen ? shopPath("hero") : null}
       results={results}
       now={now}
       record={seasonRecord}

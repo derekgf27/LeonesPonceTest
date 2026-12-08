@@ -38,9 +38,11 @@ function fail(e: unknown): FormState {
 }
 
 /** Every write goes through this: a signed-in, active account (admin when required) and a writable Sanity. */
-async function writer({ admin = false } = {}): Promise<{ client: Client; user: PanelUser }> {
+async function writer({ admin = false, temporaryOk = false } = {}): Promise<{ client: Client; user: PanelUser }> {
   const user = await getPanelUser();
   if (!user) throw new Error("Tu sesión terminó. Vuelve a entrar.");
+  // A temporary password (set by an admin) only lets the person choose their own.
+  if (user.mustChangePassword && !temporaryOk) throw new Error("Primero crea tu propia contraseña.");
   if (admin && user.role !== "admin") throw new Error("Solo un administrador puede hacer esto.");
   const client = getWriteClient();
   if (!client) throw new Error("Falta SANITY_WRITE_TOKEN o el project ID de Sanity.");
@@ -323,6 +325,8 @@ export async function savePlayer(_prev: FormState, form: FormData): Promise<Form
   const name = str(form, "name");
   const numberRaw = str(form, "number");
   const number = numberRaw === "" ? null : Number(numberRaw);
+  // "00" is its own jersey number: saved as 0 with the doubleZero flag.
+  const doubleZero = numberRaw === "00";
   const birthDate = str(form, "birthDate");
   if (!name) return { error: "El nombre es obligatorio." };
   if (number != null && (!Number.isInteger(number) || number < 0 || number > 99)) return { error: "El número debe ser un entero del 0 al 99." };
@@ -331,7 +335,12 @@ export async function savePlayer(_prev: FormState, form: FormData): Promise<Form
   try {
     const { client, user } = await writer();
     const photo = await uploadImage(client, form.get("photo"));
-    const set: Record<string, unknown> = { name, isImport: form.get("isImport") === "on", active: form.get("active") === "on" };
+    const set: Record<string, unknown> = {
+      name,
+      isImport: form.get("isImport") === "on",
+      active: form.get("active") === "on",
+      doubleZero,
+    };
     const unset: string[] = [];
     const optional: Record<string, unknown> = {
       number,
@@ -393,10 +402,10 @@ export async function saveSponsor(_prev: FormState, form: FormData): Promise<For
   if (order != null && !Number.isInteger(order)) return { error: "El orden debe ser un número entero." };
 
   try {
-    const { client, user } = await writer();
+    const { client, user } = await writer({ admin: true });
     const logo = await uploadImage(client, form.get("logo"));
     if (!id && !logo) return { error: "El logo es obligatorio para un auspiciador nuevo." };
-    const set: Record<string, unknown> = { name, tier };
+    const set: Record<string, unknown> = { name, tier, active: form.get("active") === "on" };
     const unset: string[] = [];
     for (const [k, v] of Object.entries({ url, order })) {
       if (v === "" || v == null) unset.push(k);
@@ -418,7 +427,7 @@ export async function saveSponsor(_prev: FormState, form: FormData): Promise<For
 
 export async function deleteSponsor(form: FormData) {
   const id = str(form, "id");
-  const { client, user } = await writer();
+  const { client, user } = await writer({ admin: true });
   const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id });
   await client.delete(id);
   await logActivity(user, "Borró auspiciador", name ?? undefined);
@@ -506,13 +515,17 @@ export async function createAccount(_prev: FormState, form: FormData): Promise<F
       role,
       active: true,
       passwordHash: hashPassword(password),
+      mustChangePassword: true,
       createdAt: new Date().toISOString(),
     });
     await logActivity(user, "Creó cuenta", `${name} (${role === "admin" ? "administrador" : "editor"})`);
   } catch (e) {
     return fail(e);
   }
-  return done("usuarios", `Cuenta creada para ${name}. Comparte la contraseña en persona, no por chat.`);
+  return done(
+    "usuarios",
+    `Cuenta creada para ${name}. Su contraseña es temporal: al entrar por primera vez tendrá que crear la suya.`,
+  );
 }
 
 export async function updateAccount(form: FormData) {
@@ -540,12 +553,12 @@ export async function resetAccountPassword(_prev: FormState, form: FormData): Pr
     const { client, user } = await writer({ admin: true });
     const name = await client.fetch<string | null>(`*[_id == $id && _type == "panelUser"][0].name`, { id });
     if (!name) return { error: "Esa cuenta ya no existe." };
-    await client.patch(id).set({ passwordHash: hashPassword(password) }).commit();
-    await logActivity(user, "Cambió la contraseña de", name);
+    await client.patch(id).set({ passwordHash: hashPassword(password), mustChangePassword: true }).commit();
+    await logActivity(user, "Le dio contraseña temporal a", name);
   } catch (e) {
     return fail(e);
   }
-  return done("usuarios", "Contraseña cambiada.");
+  return done("usuarios", `Contraseña temporal asignada a ${name}. Al entrar tendrá que crear la suya.`);
 }
 
 export async function deleteAccount(form: FormData) {
@@ -564,12 +577,16 @@ export async function changeOwnPassword(_prev: FormState, form: FormData): Promi
   const problem = passwordProblem(next);
   if (problem) return { error: problem };
   try {
-    const { client, user } = await writer();
+    const { client, user } = await writer({ temporaryOk: true });
     if (user.id === MASTER_ID) return { error: "La clave maestra se cambia en la configuración del servidor (PUBLICAR_SECRET)." };
     const doc = await client.fetch<{ passwordHash: string } | null>(`*[_id == $id][0]{ passwordHash }`, { id: user.id });
     if (!doc || !verifyPassword(current, doc.passwordHash)) return { error: "Tu contraseña actual no es correcta." };
-    await client.patch(user.id).set({ passwordHash: hashPassword(next) }).commit();
-    await logActivity(user, "Cambió su contraseña");
+    if (next === current) return { error: "La nueva contraseña tiene que ser distinta a la actual." };
+    await client.patch(user.id).set({ passwordHash: hashPassword(next), mustChangePassword: false }).commit();
+    await logActivity(user, user.mustChangePassword ? "Creó su contraseña" : "Cambió su contraseña");
+    if (user.mustChangePassword) {
+      return done("noticias", "Listo, ya tienes tu propia contraseña. Bienvenido al Panel.");
+    }
   } catch (e) {
     return fail(e);
   }
@@ -587,7 +604,7 @@ export async function setInquiryStatus(form: FormData) {
   const k = str(form, "k");
   const back = k === "sponsor" || k === "season" ? `solicitudes&k=${k}` : "solicitudes";
   if (!id.startsWith("panel.inquiry.") || !status) failed(back, "Solicitud no válida.");
-  const { client, user } = await writer();
+  const { client, user } = await writer({ admin: true });
   const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id });
   await client.patch(id).set({ status }).commit();
   await logActivity(user, `Marcó como ${status} la solicitud de`, name ?? undefined);
@@ -597,7 +614,7 @@ export async function setInquiryStatus(form: FormData) {
 export async function deleteInquiry(form: FormData) {
   const id = str(form, "id");
   if (!id.startsWith("panel.inquiry.")) failed("solicitudes", "Solicitud no válida.");
-  const { client, user } = await writer();
+  const { client, user } = await writer({ admin: true });
   const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id });
   await client.delete(id);
   await logActivity(user, "Borró la solicitud de", name ?? undefined);

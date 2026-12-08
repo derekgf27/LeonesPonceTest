@@ -19,7 +19,8 @@ export function CiudadHero({
 }: {
   /** Number of championships, from the data layer. */
   titles: number;
-  storeHref: string;
+  /** null while the store is closed. */
+  storeHref: string | null;
   next: Game | null;
   /** Recent results, newest first (BSN box scores, or the Panel's final scores). */
   results: LastGame[];
@@ -66,13 +67,15 @@ export function CiudadHero({
                   <TicketIcon className="size-4" />
                   <T k="tickets" />
                 </Link>
-                <Link
-                  href={storeHref}
-                  className="inline-flex min-h-12 items-center gap-2 bg-crimson px-7 py-3.5 text-sm font-bold tracking-[0.14em] text-white uppercase shadow-[5px_5px_0_var(--color-ink)] transition hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-ink)]"
-                >
-                  <BagIcon className="size-4" />
-                  <T k="shop" />
-                </Link>
+                {storeHref ? (
+                  <Link
+                    href={storeHref}
+                    className="inline-flex min-h-12 items-center gap-2 bg-crimson px-7 py-3.5 text-sm font-bold tracking-[0.14em] text-white uppercase shadow-[5px_5px_0_var(--color-ink)] transition hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--color-ink)]"
+                  >
+                    <BagIcon className="size-4" />
+                    <T k="shop" />
+                  </Link>
+                ) : null}
               </div>
             </div>
           ) : null}

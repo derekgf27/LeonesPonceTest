@@ -22,6 +22,7 @@ export const defaultSettings: SiteSettings = {
   seasonTicketsUrl: null,
   storeUrl: "https://acsports.shop/leones-basketball/",
   printifyStoreUrl: "https://the-ponce-leones-store.printify.me/",
+  storeOpen: false,
   contactEmail: null,
   phone: "787-692-2023",
   address: "Auditorio Juan Pachín Vicéns\nCalle Eduardo Ruberte, Ponce, PR 00716",

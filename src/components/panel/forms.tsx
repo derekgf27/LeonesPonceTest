@@ -106,10 +106,10 @@ export function DeleteButton({ action, id, label = "Borrar" }: { action: (f: For
 /* ---------- login ---------- */
 
 /**
- * TEMPORARY: one shared staff password (the master key, PUBLICAR_SECRET) instead of
- * individual accounts. Set to false to bring back the email field; accounts keep working.
+ * Each staff member signs in with their own account (email + password). Set to true to go back
+ * to one shared password (the master key, PUBLICAR_SECRET); accounts keep working either way.
  */
-const SHARED_PASSWORD_LOGIN = true;
+const SHARED_PASSWORD_LOGIN = false;
 
 export function LoginForm() {
   const [state, action] = useActionState(login, INITIAL);
@@ -781,7 +781,15 @@ export function PlayerForm({ values }: { values: PlayerFormValues }) {
 
 /* ---------- sponsors ---------- */
 
-export type SponsorFormValues = { id: string; name: string; tier: string; url: string; order: string; logoUrl: string | null };
+export type SponsorFormValues = {
+  id: string;
+  name: string;
+  tier: string;
+  url: string;
+  order: string;
+  logoUrl: string | null;
+  active: boolean;
+};
 
 export function SponsorForm({ values }: { values: SponsorFormValues }) {
   const [state, action] = useActionState(saveSponsor, INITIAL);
@@ -824,6 +832,10 @@ export function SponsorForm({ values }: { values: SponsorFormValues }) {
           <input id="logo" name="logo" type="file" accept="image/*" required={!values.id} className={fileCls} />
         </div>
       </div>
+      <label className="flex min-h-11 items-center gap-3">
+        <input type="checkbox" name="active" defaultChecked={values.active} className="size-5 accent-crimson" />
+        <span className="font-semibold">Auspiciador actual (se ve en el sitio)</span>
+      </label>
       <ErrorNote error={state.error} />
       <div className="flex flex-wrap items-center gap-4">
         <SubmitButton>{values.id ? "Guardar auspiciador" : "Añadir auspiciador"}</SubmitButton>
@@ -840,29 +852,27 @@ export function SponsorForm({ values }: { values: SponsorFormValues }) {
 export function CreateAccountForm() {
   const [state, action] = useActionState(createAccount, INITIAL);
   return (
-    <form action={action} className="grid gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="acc-name" className={labelCls}>Nombre</label>
-          <input id="acc-name" name="name" required className={inputCls} />
-        </div>
-        <div>
-          <label htmlFor="acc-email" className={labelCls}>Correo</label>
-          <input id="acc-email" name="email" type="email" required autoComplete="off" className={inputCls} />
-        </div>
+    <form action={action} className="grid gap-5">
+      {/* One field per row: the box is narrow and the labels and role names are long. */}
+      <div>
+        <label htmlFor="acc-name" className={labelCls}>Nombre</label>
+        <input id="acc-name" name="name" required className={inputCls} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="acc-pw" className={labelCls}>Contraseña inicial (10+ caracteres)</label>
-          <input id="acc-pw" name="password" type="password" required minLength={10} autoComplete="new-password" className={inputCls} />
-        </div>
-        <div>
-          <label htmlFor="acc-role" className={labelCls}>Permiso</label>
-          <select id="acc-role" name="role" defaultValue="editor" className={inputCls}>
-            <option value="editor">Editor (publica contenido)</option>
-            <option value="admin">Administrador (además maneja cuentas)</option>
-          </select>
-        </div>
+      <div>
+        <label htmlFor="acc-email" className={labelCls}>Correo</label>
+        <input id="acc-email" name="email" type="email" required autoComplete="off" className={inputCls} />
+      </div>
+      <div>
+        <label htmlFor="acc-pw" className={labelCls}>Contraseña temporal</label>
+        <input id="acc-pw" name="password" type="password" required minLength={10} autoComplete="new-password" aria-describedby="acc-pw-hint" className={inputCls} />
+        <p id="acc-pw-hint" className="mt-1.5 text-sm text-ink/75">Mínimo 10 caracteres. La persona creará la suya al entrar por primera vez.</p>
+      </div>
+      <div>
+        <label htmlFor="acc-role" className={labelCls}>Permiso</label>
+        <select id="acc-role" name="role" defaultValue="editor" className={inputCls}>
+          <option value="editor">Editor (publica contenido)</option>
+          <option value="admin">Administrador (también auspiciadores, solicitudes y cuentas)</option>
+        </select>
       </div>
       <ErrorNote error={state.error} />
       <div>
@@ -882,7 +892,7 @@ export function ResetPasswordForm({ id, name }: { id: string; name: string }) {
         onClick={() => setOpen(true)}
         className="inline-flex min-h-11 items-center px-3 text-sm font-bold tracking-[0.12em] uppercase underline-offset-4 hover:underline"
       >
-        Nueva contraseña
+        Contraseña temporal
       </button>
     );
   }
@@ -890,7 +900,7 @@ export function ResetPasswordForm({ id, name }: { id: string; name: string }) {
     <form action={action} className="flex w-full flex-wrap items-end gap-2">
       <input type="hidden" name="id" value={id} />
       <div className="min-w-0 flex-1">
-        <label htmlFor={`rp-${id}`} className="sr-only">Nueva contraseña para {name}</label>
+        <label htmlFor={`rp-${id}`} className="sr-only">Contraseña temporal para {name}</label>
         <input
           id={`rp-${id}`}
           name="password"
@@ -898,7 +908,7 @@ export function ResetPasswordForm({ id, name }: { id: string; name: string }) {
           minLength={10}
           required
           autoComplete="new-password"
-          placeholder={`Nueva contraseña para ${name}`}
+          placeholder={`Contraseña temporal para ${name}`}
           className={inputCls}
         />
       </div>
@@ -913,21 +923,23 @@ export function ResetPasswordForm({ id, name }: { id: string; name: string }) {
   );
 }
 
-export function ChangeOwnPasswordForm() {
+/** temporary: first sign-in with a password an admin gave them. */
+export function ChangeOwnPasswordForm({ temporary = false }: { temporary?: boolean }) {
   const [state, action] = useActionState(changeOwnPassword, INITIAL);
   return (
     <form action={action} className="grid max-w-md gap-4">
       <div>
-        <label htmlFor="cur" className={labelCls}>Contraseña actual</label>
+        <label htmlFor="cur" className={labelCls}>{temporary ? "Contraseña temporal" : "Contraseña actual"}</label>
         <input id="cur" name="current" type="password" required autoComplete="current-password" className={inputCls} />
       </div>
       <div>
-        <label htmlFor="new" className={labelCls}>Nueva contraseña (10+ caracteres)</label>
-        <input id="new" name="next" type="password" required minLength={10} autoComplete="new-password" className={inputCls} />
+        <label htmlFor="new" className={labelCls}>{temporary ? "Tu nueva contraseña" : "Nueva contraseña"}</label>
+        <input id="new" name="next" type="password" required minLength={10} autoComplete="new-password" aria-describedby="new-hint" className={inputCls} />
+        <p id="new-hint" className="mt-1.5 text-sm text-ink/75">Mínimo 10 caracteres. Solo tú la sabrás.</p>
       </div>
       <ErrorNote error={state.error} />
       <div>
-        <SubmitButton>Cambiar contraseña</SubmitButton>
+        <SubmitButton>{temporary ? "Guardar y entrar" : "Cambiar contraseña"}</SubmitButton>
       </div>
     </form>
   );

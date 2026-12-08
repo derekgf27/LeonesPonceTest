@@ -7,6 +7,7 @@ import { NextGamePanel } from "@/components/ciudad/NextGameLine";
 import { LocalDate, T, Tx } from "@/components/ciudad/T";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { isOffseason } from "@/lib/offseason";
+import { shopPath } from "@/lib/store";
 import type { Game, LastGame } from "@/lib/types";
 
 const LABEL = "text-xs font-bold tracking-[0.14em] uppercase";
@@ -155,8 +156,8 @@ function LastGamePanel({ game }: { game: LastGame }) {
   );
 }
 
-/** Offseason box: "The Ponce Leones Store" logo and a button to the store. */
-function StorePanel({ storeHref }: { storeHref: string }) {
+/** Offseason box: "The Ponce Leones Store" logo and a button to the store; while it's closed (storeHref null), "Opening soon" leads to the store's coming-soon page. */
+function StorePanel({ storeHref }: { storeHref: string | null }) {
   return (
     <>
       <div className="border-b border-ink/30 py-2.5">
@@ -176,14 +177,24 @@ function StorePanel({ storeHref }: { storeHref: string }) {
         />
       </div>
       <div className="py-3">
-        <Link
-          href={storeHref}
-          className="group inline-flex min-h-11 w-full items-center justify-center gap-2 bg-ink px-5 text-sm font-bold tracking-[0.14em] text-bone uppercase shadow-[4px_4px_0_var(--color-crimson)] transition hover:-translate-y-0.5"
-        >
-          <BagIcon className="size-4" />
-          <Tx es="Ir a la tienda" en="Go to the store" />
-          <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
-        </Link>
+        {storeHref ? (
+          <Link
+            href={storeHref}
+            className="group inline-flex min-h-11 w-full items-center justify-center gap-2 bg-ink px-5 text-sm font-bold tracking-[0.14em] text-bone uppercase shadow-[4px_4px_0_var(--color-crimson)] transition hover:-translate-y-0.5"
+          >
+            <BagIcon className="size-4" />
+            <Tx es="Ir a la tienda" en="Go to the store" />
+            <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
+          </Link>
+        ) : (
+          <Link
+            href={shopPath("hero-pronto")}
+            className="group inline-flex min-h-11 w-full items-center justify-center gap-2 bg-crimson px-5 text-sm font-bold tracking-[0.14em] text-white uppercase shadow-[4px_4px_0_var(--color-ink)] transition hover:-translate-y-0.5"
+          >
+            <Tx es="Abre muy pronto" en="Opening soon" />
+            <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
+          </Link>
+        )}
       </div>
     </>
   );
@@ -203,7 +214,7 @@ export function HeroGameCard({
   next: Game | null;
   results: LastGame[];
   now: number;
-  storeHref: string;
+  storeHref: string | null;
 }) {
   if (isOffseason(next, results, now)) {
     return (

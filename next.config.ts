@@ -17,6 +17,10 @@ const legacyRedirects: [source: string, destination: string][] = [
   ["/feed", "/noticias"],
   ["/comments/feed", "/noticias"],
 
+  // Old player pages with no player in Sanity (checked against the WordPress sitemap, Dec 2026).
+  ["/player/aleem-ford-2", "/equipo/aleem-ford"],
+  ["/player/carlos-r-rivera", "/equipo#cuerpo-tecnico"],
+  ["/player/:slug(angel-vassallo|carlos-yao-lopez|jordan-murphy|luis-lopez-martinez|matt-lopez|ricardo-chumin-erans)", "/equipo"],
   ["/player/:slug", "/equipo/:slug"],
   ["/list/:path*", "/equipo"],
   ["/team/leones", "/equipo"],

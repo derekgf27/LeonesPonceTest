@@ -10,7 +10,8 @@ import type { Game, LastGame, PostSummary, Product, StandingsTable, Video } from
 
 export type HomeViewProps = {
   next: Game | null;
-  storeHref: string;
+  /** null while the store is closed. */
+  storeHref: string | null;
   /** Recent results for the hero's game box, newest first (BSN box scores when available). */
   results: LastGame[];
   now: number;
@@ -57,7 +58,11 @@ export function HomeCiudad({
       <CiudadShop products={products} headingSize="lg" />
       <CiudadRoster
         players={players}
-        kicker={pastSeason != null ? <Tx es={`Roster ${pastSeason} · Temporada pasada`} en={`${pastSeason} roster · Last season`} /> : undefined}
+        kicker={
+          pastSeason != null ? (
+            <Tx es={`Roster ${pastSeason + 1} · Promedios de ${pastSeason}`} en={`${pastSeason + 1} roster · ${pastSeason} averages`} />
+          ) : undefined
+        }
       />
       <CiudadScoreboard results={results} record={record} standings={standings} pastSeason={pastSeason} />
       <CiudadHistory championships={championships} stats={legacyStats} headingSize="lg" />

@@ -115,7 +115,7 @@ export function CiudadRoster({
 }: {
   players: RosterPlayer[];
   title?: string;
-  /** Replaces "Roster", e.g. "Roster 2026" in the offseason, so last season's averages say whose they are. */
+  /** Replaces "Roster", e.g. "Roster 2027 · Promedios de 2026" in the offseason, so the averages say which season they're from. */
   kicker?: ReactNode;
   allLink?: boolean;
 }) {

@@ -23,6 +23,8 @@ export function CiudadShop({
   headingSize?: HeadingSize;
   headingRule?: boolean;
 }) {
+  // Nothing to sell (or the store is closed): no section.
+  if (!products.length) return null;
   const ordered = [...products.filter((p) => p.spotlight), ...products.filter((p) => !p.spotlight)].slice(0, 4);
 
   return (

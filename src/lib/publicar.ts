@@ -18,7 +18,14 @@ const SESSION_DAYS = 14;
 export const MASTER_ID = "master";
 
 export type PanelRole = "admin" | "editor";
-export type PanelUser = { id: string; name: string; email: string | null; role: PanelRole };
+export type PanelUser = {
+  id: string;
+  name: string;
+  email: string | null;
+  role: PanelRole;
+  /** Signed in with a temporary password set by an admin: must choose their own before using the Panel. */
+  mustChangePassword?: boolean;
+};
 
 export function getPublicarSecret() {
   return process.env.PUBLICAR_SECRET || process.env.SANITY_REVALIDATE_SECRET || "";
@@ -43,7 +50,15 @@ export function slugify(input: string) {
 
 const MASTER_USER: PanelUser = { id: MASTER_ID, name: "Administrador (clave maestra)", email: null, role: "admin" };
 
-type UserDoc = { _id: string; name: string; email: string; role: PanelRole; active: boolean; passwordHash: string };
+type UserDoc = {
+  _id: string;
+  name: string;
+  email: string;
+  role: PanelRole;
+  active: boolean;
+  passwordHash: string;
+  mustChangePassword?: boolean;
+};
 
 export async function findUserByEmail(email: string): Promise<UserDoc | null> {
   const client = getWriteClient();
@@ -61,7 +76,13 @@ export async function getPanelUser(): Promise<PanelUser | null> {
   if (!client) return null;
   const doc = await client.fetch<UserDoc | null>(`*[_id == $id && _type == "panelUser"][0]`, { id: claims.uid });
   if (!doc || !doc.active) return null;
-  return { id: doc._id, name: doc.name, email: doc.email, role: doc.role === "admin" ? "admin" : "editor" };
+  return {
+    id: doc._id,
+    name: doc.name,
+    email: doc.email,
+    role: doc.role === "admin" ? "admin" : "editor",
+    mustChangePassword: doc.mustChangePassword === true,
+  };
 }
 
 export async function startSession(uid: string) {

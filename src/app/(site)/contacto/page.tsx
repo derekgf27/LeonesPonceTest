@@ -33,7 +33,7 @@ export default async function ContactoPage() {
   const shortcuts = [
     { href: "/boletos", label: <Tx es="Boletos y grupos" en="Tickets & groups" /> },
     { href: "/auspiciadores", label: <Tx es="Auspicios" en="Sponsorships" /> },
-    { href: "/tienda?utm_content=contacto", label: <Tx es="Tienda oficial" en="Official shop" /> },
+    ...(settings.storeOpen ? [{ href: "/tienda?utm_content=contacto", label: <Tx es="Tienda oficial" en="Official shop" /> }] : []),
     ...(isNewsletterConfigured() ? [{ href: "#newsletter", label: <Tx es="Boletín de la manada" en="Newsletter" /> }] : []),
   ];
   const label = "font-heritage text-xs tracking-[0.24em] uppercase sm:text-[0.8125rem]";

@@ -79,7 +79,8 @@ const SECTIONS = [
   ["actividad", "Actividad"],
   ["cuenta", "Mi cuenta"],
 ] as const;
-const ADMIN_ONLY = new Set<string>(["usuarios"]);
+// Sponsors (contracts), inquiries (people's contact details, sales leads) and the activity log are for admins.
+const ADMIN_ONLY = new Set<string>(["auspiciadores", "solicitudes", "usuarios", "actividad"]);
 
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("es-PR", { timeZone: "America/Puerto_Rico", ...opts }).format(new Date(iso)).replace(/[  ]/g, " ");
@@ -110,10 +111,31 @@ async function Panel({ searchParams }: { searchParams: Promise<Search> }) {
     );
   }
 
+  // First sign-in with a temporary password: nothing else until they choose their own (the server enforces it too).
+  if (user.mustChangePassword) {
+    return (
+      <div className="container-x py-16">
+        <div className="mx-auto max-w-md">
+          <Image src="/brand/logo-mascot.png" alt="" width={64} height={69} className="h-16 w-auto" />
+          <h1 className="mt-6 font-wordmark text-5xl uppercase">Crea tu contraseña</h1>
+          <p className="mt-3 mb-8 text-lg text-ink/80">
+            Hola, {user.name}. Entraste con una contraseña temporal. Escoge una propia para usar el Panel.
+          </p>
+          <ChangeOwnPasswordForm temporary />
+          <form action={logout} className="mt-8">
+            <button type="submit" className="min-h-11 text-sm font-bold tracking-[0.12em] uppercase underline-offset-4 hover:underline">
+              Salir
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   const visible = SECTIONS.filter(([k]) => user.role === "admin" || !ADMIN_ONLY.has(k));
   const section = visible.some(([k]) => k === sp.s) ? sp.s! : "noticias";
   const configured = Boolean(getWriteClient());
-  const freshRequests = configured ? await countNewInquiries() : 0;
+  const freshRequests = configured && user.role === "admin" ? await countNewInquiries() : 0;
 
   return (
     <>
@@ -538,7 +560,7 @@ async function RosterSection({ sp }: { sp: Search }) {
             values={{
               id: p?._id ?? "",
               name: p?.name ?? "",
-              number: p?.number?.toString() ?? "",
+              number: p?.doubleZero ? "00" : (p?.number?.toString() ?? ""),
               position: p?.position ?? "",
               isImport: p?.isImport ?? false,
               active: p?.active ?? true,
@@ -578,7 +600,7 @@ async function RosterSection({ sp }: { sp: Search }) {
                 <img src={`${p.photoUrl}?w=88&h=112&fit=crop`} alt="" className="size-full object-cover" loading="lazy" />
               ) : null}
             </div>
-            <p className="w-12 font-display text-2xl tabular-nums">{p.number ?? "—"}</p>
+            <p className="w-12 font-display text-2xl tabular-nums">{p.doubleZero ? "00" : (p.number ?? "—")}</p>
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">
                 {p.name}
@@ -621,6 +643,7 @@ async function SponsorsSection({ sp }: { sp: Search }) {
               url: a?.url ?? "",
               order: a?.order?.toString() ?? "",
               logoUrl: a?.logoUrl ?? null,
+              active: a?.active ?? true,
             }}
           />
         </div>
@@ -640,7 +663,10 @@ async function SponsorsSection({ sp }: { sp: Search }) {
       >
         Auspiciadores
       </SectionTitle>
-      <p className="mb-3 text-sm text-ink/80">Salen en la barra de auspiciadores de todas las páginas, en este orden.</p>
+      <p className="mb-3 text-sm text-ink/80">
+        Los auspiciadores actuales salen en la barra de todas las páginas y en /auspiciadores, en este orden. Los que están
+        fuera del sitio se guardan por si vuelven.
+      </p>
       <ul className="divide-y divide-ink/20 border-y-[3px] border-ink">
         {sponsors.map((a) => (
           <li key={a._id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
@@ -653,8 +679,10 @@ async function SponsorsSection({ sp }: { sp: Search }) {
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{a.name}</p>
               <p className="text-sm text-ink/75">
+                {a.active ? null : <strong className="text-crimson">Fuera del sitio · </strong>}
                 {TIER_LABEL[a.tier] ?? a.tier}
                 {a.order != null ? ` · Orden ${a.order}` : ""}
+                {a.logoUrl ? "" : " · Falta el logo"}
               </p>
             </div>
             <div className="flex items-center gap-1">
@@ -810,7 +838,7 @@ async function AccountsSection({ user }: { user: PanelUser }) {
   return (
     <>
       <SectionTitle>Usuarios</SectionTitle>
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
         <div>
           <ul className="divide-y divide-ink/20 border-y-[3px] border-ink">
             {accounts.map((a) => {
@@ -824,6 +852,9 @@ async function AccountsSection({ user }: { user: PanelUser }) {
                       {a.role === "admin" ? "Administrador" : "Editor"}
                     </span>
                     {!a.active ? <span className="ml-2 text-xs font-bold text-crimson uppercase">Desactivada</span> : null}
+                    {a.active && a.temporaryPassword ? (
+                      <span className="ml-2 text-xs font-bold text-crimson uppercase">Contraseña temporal</span>
+                    ) : null}
                   </p>
                   <p className="truncate text-sm text-ink/75">{a.email}</p>
                   {self ? null : (
@@ -846,11 +877,11 @@ async function AccountsSection({ user }: { user: PanelUser }) {
             ) : null}
           </ul>
           <p className="mt-4 text-sm text-ink/75">
-            <strong>Editores</strong> publican noticias, juegos, posiciones, roster, auspiciadores, anuncio y media. <strong>Administradores</strong> además
-            manejan estas cuentas. Desactivar una cuenta la saca del panel al instante, sin borrar su historial.
+            <strong>Editores</strong> publican noticias, juegos, posiciones, roster, anuncio y media. <strong>Administradores</strong> además
+            manejan auspiciadores, solicitudes, la actividad y estas cuentas. Desactivar una cuenta la saca del panel al instante, sin borrar su historial.
           </p>
         </div>
-        <section aria-labelledby="new-account" className="border-[3px] border-ink bg-white p-5 sm:p-6">
+        <section aria-labelledby="new-account" className="border-[3px] border-ink bg-white p-5 sm:p-8">
           <h2 id="new-account" className="mb-4 font-wordmark text-3xl uppercase">
             Nueva cuenta
           </h2>

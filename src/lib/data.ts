@@ -133,7 +133,7 @@ const seedPosts: Post[] = seed.posts.map((p, i) => ({
 const seedPlayers: Player[] = seed.players.map((p) => ({
   slug: p.slug,
   name: p.name,
-  number: p.number,
+  number: p.number != null ? String(p.number) : null,
   position: p.position,
   isImport: p.nationality !== "Puerto Rico",
   height: null,
@@ -203,7 +203,7 @@ const PRODUCT = `{
 const TEAM = `{ "slug": slug.current, name, "logo": coalesce(logo.asset->url, legacyLogoUrl) }`;
 
 const PLAYER = `{
-  "slug": slug.current, name, number, position, "isImport": coalesce(isImport, false), height, weight,
+  "slug": slug.current, name, "number": select(number == 0 && doubleZero == true => "00", defined(number) => string(number), null), position, "isImport": coalesce(isImport, false), height, weight,
   birthDate, hometown, nationality, college, "photo": photo.asset->url, stats, career, bsnUrl, bio,
   "jersey": jerseyProduct->${PRODUCT}
 }`;
@@ -215,27 +215,35 @@ const GAME = `{
 
 // Public API
 
+/** While the store is closed, an announcement that points to it is hidden too. */
+function withClosedStore(settings: SiteSettings): SiteSettings {
+  const toStore = settings.announcement?.href?.startsWith("/tienda");
+  return !settings.storeOpen && toStore
+    ? { ...settings, announcement: null }
+    : settings;
+}
+
 export async function getSettings(): Promise<SiteSettings> {
   "use cache";
   cacheLife("hours");
   cacheTag("siteSettings");
   if (!client) {
-    return {
+    return withClosedStore({
       ...defaultSettings,
       heroImages: withCrowdLast(defaultSettings.heroImages),
-    };
+    });
   }
   const s = await query<Record<string, unknown> | null>(
     `*[_id == "siteSettings"][0]{
       announcement, heroKicker, heroHeadline, heroSubheadline, "heroImages": heroImages[].asset->url, heroVideoUrl,
-      "nextGameId": nextGame._ref, ticketsUrl, seasonTicketsUrl, storeUrl, printifyStoreUrl, contactEmail, phone, address,
+      "nextGameId": nextGame._ref, ticketsUrl, seasonTicketsUrl, storeUrl, printifyStoreUrl, storeOpen, contactEmail, phone, address,
       facebook, instagram, x, youtube, videos
     }`,
   );
-  if (!s) return defaultSettings;
+  if (!s) return withClosedStore(defaultSettings);
   const pick = <K extends keyof SiteSettings>(k: K) =>
     (s[k] as SiteSettings[K]) || defaultSettings[k];
-  return {
+  return withClosedStore({
     announcement: (s.announcement as SiteSettings["announcement"])?.text
       ? (s.announcement as SiteSettings["announcement"])
       : null,
@@ -253,6 +261,7 @@ export async function getSettings(): Promise<SiteSettings> {
     seasonTicketsUrl: (s.seasonTicketsUrl as string) ?? null,
     storeUrl: pick("storeUrl"),
     printifyStoreUrl: pick("printifyStoreUrl"),
+    storeOpen: s.storeOpen === true,
     contactEmail: (s.contactEmail as string) ?? null,
     phone: pick("phone"),
     address: pick("address"),
@@ -265,7 +274,7 @@ export async function getSettings(): Promise<SiteSettings> {
     videos: (s.videos as SiteSettings["videos"] | undefined)?.length
       ? (s.videos as SiteSettings["videos"])
       : defaultSettings.videos,
-  };
+  });
 }
 
 export async function getPosts({
@@ -375,7 +384,8 @@ export async function getPlayerStatLines(): Promise<PlayerStatLine[]> {
       ...line,
       key: id,
       slug: ours?.slug ?? null,
-      number: line.number ?? ours?.number ?? null,
+      // Our roster's number wins: BSN sends numbers, so its "00" reads as 0.
+      number: ours?.number ?? (line.number != null ? String(line.number) : null),
     };
   });
 }
@@ -401,13 +411,14 @@ export async function getPlayers(): Promise<Player[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("player", "bsn");
-  const [players, roster] = await Promise.all([
+  const [players, roster, { storeOpen }] = await Promise.all([
     client
       ? query<Player[]>(
-          `*[_type == "player" && active != false] | order(number asc)${PLAYER}`,
+          `*[_type == "player" && active != false] | order(number asc, coalesce(doubleZero, false) desc)${PLAYER}`,
         )
       : seedPlayers,
     getBsnRoster(),
+    getSettings(),
   ]);
   // BSN's season averages win; the Panel's numbers are the fallback. Photos: the Panel's first, else BSN's headshot.
   return Promise.all(
@@ -420,7 +431,12 @@ export async function getPlayers(): Promise<Player[]> {
           : p.stats;
       const photo =
         p.photo ?? (id ? ((await getBsnPlayer(id))?.photo ?? null) : null);
-      return withMockStats({ ...p, stats, photo });
+      return withMockStats({
+        ...p,
+        stats,
+        photo,
+        jersey: storeOpen ? p.jersey : null,
+      });
     }),
   );
 }
@@ -429,7 +445,7 @@ export async function getPlayer(slug: string): Promise<Player | null> {
   "use cache";
   cacheLife("hours");
   cacheTag("player", `player:${slug}`, "bsn", "acsports");
-  const [player, roster] = await Promise.all([
+  const [player, roster, { storeOpen }] = await Promise.all([
     client
       ? query<Player | null>(
           `*[_type == "player" && slug.current == $slug][0]${PLAYER}`,
@@ -437,6 +453,7 @@ export async function getPlayer(slug: string): Promise<Player | null> {
         )
       : (seedPlayers.find((p) => p.slug === slug) ?? null),
     getBsnRoster(),
+    getSettings(),
   ]);
   if (!player) return null;
   const id = bsnIdFor(player, roster);
@@ -451,8 +468,9 @@ export async function getPlayer(slug: string): Promise<Player | null> {
       : player.stats,
     career: live?.career ?? player.career,
     photo: player.photo ?? live?.photo ?? null,
-    jersey:
-      player.jersey && client
+    jersey: !player.jersey || !storeOpen
+      ? null
+      : client
         ? (await withLiveFlag([player.jersey]))[0]
         : player.jersey,
   });
@@ -490,6 +508,8 @@ export async function getProducts(): Promise<Product[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("featuredProduct", "acsports");
+  // Closed store: no products anywhere, which also skips the slow AC Sports checks.
+  if (!(await getSettings()).storeOpen) return [];
   if (!client) return seedProducts;
   return withLiveFlag(
     await query<Product[]>(
@@ -516,7 +536,7 @@ export async function getSponsors(): Promise<Sponsor[]> {
   cacheTag("sponsor");
   if (!client) return defaultSponsors;
   return query<Sponsor[]>(
-    `*[_type == "sponsor"] | order(order asc){ name, "logo": coalesce(logo.asset->url, legacyLogoUrl), url, "tier": coalesce(tier, "oficial") }`,
+    `*[_type == "sponsor" && active != false] | order(order asc){ name, "logo": coalesce(logo.asset->url, legacyLogoUrl), url, "tier": coalesce(tier, "oficial") }`,
   );
 }
 

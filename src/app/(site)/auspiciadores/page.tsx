@@ -285,7 +285,7 @@ export default async function AuspiciadoresPage() {
                   alt={s.name}
                   fill
                   sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
-                  className="object-contain p-5"
+                  className="object-cover"
                 />
               ) : (
                 <span className="grid size-full place-items-center px-4 text-center font-wordmark text-xl uppercase">
@@ -295,7 +295,7 @@ export default async function AuspiciadoresPage() {
               return (
                 <li
                   key={s.name}
-                  className="relative h-28 border border-ink bg-white p-1.5 transition hover:-translate-y-0.5 hover:shadow-[5px_5px_0_var(--color-crimson)] sm:h-32"
+                  className="relative aspect-[4/3] border border-ink bg-white p-1.5 transition hover:-translate-y-0.5 hover:shadow-[5px_5px_0_var(--color-crimson)]"
                 >
                   <div className="relative size-full border border-ink/20">
                     {s.url ? (

@@ -2,8 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { BagIcon } from "@/components/icons";
 import { Tx } from "@/components/ciudad/T";
+import { getSettings } from "@/lib/data";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { storeOpen } = await getSettings();
   return (
     <main className="flex min-h-svh flex-col bg-bone text-ink">
       <div className="container-x flex items-center justify-between gap-4 py-5">
@@ -51,13 +53,15 @@ export default function NotFound() {
           >
             <Tx es="Noticias" en="News" />
           </Link>
-          <Link
-            href="/tienda?utm_content=404"
-            className="inline-flex min-h-12 items-center gap-2 bg-crimson px-6 font-bold tracking-[0.12em] text-white uppercase shadow-[5px_5px_0_var(--color-ink)] transition hover:-translate-y-0.5"
-          >
-            <BagIcon className="size-4" />
-            <Tx es="Tienda" en="Shop" />
-          </Link>
+          {storeOpen ? (
+            <Link
+              href="/tienda?utm_content=404"
+              className="inline-flex min-h-12 items-center gap-2 bg-crimson px-6 font-bold tracking-[0.12em] text-white uppercase shadow-[5px_5px_0_var(--color-ink)] transition hover:-translate-y-0.5"
+            >
+              <BagIcon className="size-4" />
+              <Tx es="Tienda" en="Shop" />
+            </Link>
+          ) : null}
         </div>
       </div>
     </main>

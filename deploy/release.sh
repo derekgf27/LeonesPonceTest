@@ -49,6 +49,13 @@ if [ -z "$ok" ]; then
   exit 1
 fi
 
+# Fill the caches before visitors arrive: a fresh server has none, and the store's first load checks every
+# AC Sports product page (~20 s); the home and team pages pull from BSN. Failures here don't undo the release.
+echo "== Warming up the slow pages"
+for path in /tienda / /equipo /calendario; do
+  curl -fsS -o /dev/null --max-time 120 "http://127.0.0.1:3000$path" && echo "   $path ok" || echo "   $path (skipped)"
+done
+
 echo "== Cleaning up old releases (keeping 3)"
 ls -1dt "$APP"/releases/*/ | tail -n +4 | xargs -r rm -rf
 echo "Live: $DIR"

@@ -42,7 +42,8 @@ export interface Product {
 export interface Player {
   slug: string;
   name: string;
-  number: number | null;
+  /** Jersey number as worn: "00" and "0" are different numbers. Sort with `jerseyOrder`. */
+  number: string | null;
   position: string | null;
   isImport: boolean;
   height: string | null;
@@ -148,6 +149,8 @@ export interface SiteSettings {
   seasonTicketsUrl: string | null;
   storeUrl: string;
   printifyStoreUrl: string;
+  /** Off: /tienda says "coming soon" and products, jerseys and store links are hidden. */
+  storeOpen: boolean;
   contactEmail: string | null;
   phone: string;
   address: string;

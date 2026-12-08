@@ -58,6 +58,15 @@ export const siteSettings = defineType({
       group: "commerce",
     }),
     defineField({
+      name: "storeOpen",
+      title: "Tienda abierta",
+      description:
+        "Apagado: /tienda muestra \"Muy pronto\" y se esconden los productos, jerseys y enlaces a la tienda en todo el sitio.",
+      type: "boolean",
+      initialValue: false,
+      group: "commerce",
+    }),
+    defineField({
       name: "printifyStoreUrl",
       title: "Tienda Printify (merch)",
       description: "Printify no permite iframe; /tienda muestra un acceso en la misma pestaña.",
