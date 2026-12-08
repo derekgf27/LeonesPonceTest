@@ -57,7 +57,7 @@ import {
   POSTS_PER_PAGE,
   type PanelInquiry,
 } from "@/lib/panel/queries";
-import { getPanelUser, getWriteClient, MASTER_ID, type PanelUser } from "@/lib/publicar";
+import { getPanelUser, getWriteClient, MASTER_ID, masterKeyUsable, type PanelUser } from "@/lib/publicar";
 
 export const metadata: Metadata = {
   title: "Panel",
@@ -106,7 +106,7 @@ async function Panel({ searchParams }: { searchParams: Promise<Search> }) {
         <Image src="/brand/logo-mascot.png" alt="" width={64} height={69} className="mx-auto h-16 w-auto" />
         <h1 className="mt-6 font-wordmark text-5xl uppercase">Panel</h1>
         <p className="mt-2 text-ink/80">Publica noticias, resultados y anuncios del sitio de los Leones.</p>
-        <LoginForm />
+        <LoginForm masterHint={await masterKeyUsable()} />
       </div>
     );
   }

@@ -28,11 +28,14 @@ export function verifyPassword(password: string, stored: string): boolean {
 /** Minimum password rules for staff accounts. Returns an error message or null. */
 export function passwordProblem(password: string): string | null {
   if (password.length < 10) return "La contraseña debe tener al menos 10 caracteres.";
+  // Hashing cost grows with length; 200 is far beyond any real password (sign-in uses the same cap).
+  if (password.length > 200) return "La contraseña no puede tener más de 200 caracteres.";
   if (/^(.)\1+$/.test(password)) return "Escoge una contraseña menos predecible.";
   return null;
 }
 
-export type SessionClaims = { uid: string; exp: number };
+/** v: the account's session version when signed in; bumping it on the account ends every older session. */
+export type SessionClaims = { uid: string; exp: number; v?: number };
 
 const sign = (payload: string, key: string) => createHmac("sha256", key).update(payload).digest("base64url");
 
@@ -51,6 +54,7 @@ export function verifySession(token: string | undefined, key: string, now: numbe
   try {
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString()) as SessionClaims;
     if (typeof claims.uid !== "string" || typeof claims.exp !== "number" || claims.exp <= now) return null;
+    if (claims.v !== undefined && typeof claims.v !== "number") return null;
     return claims;
   } catch {
     return null;

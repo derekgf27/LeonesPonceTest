@@ -1,13 +1,9 @@
+import { cleanProductHtml } from "@/lib/html";
+
 export type ProductDescription = { about: string; features: string; care: string };
 
-/** Printify descriptions can include basic HTML; strip scripts/handlers. */
-function sanitize(html: string) {
-  return html
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
-    .replace(/\son\w+\s*=\s*(['"]).*?\1/gi, "")
-    .replace(/\son\w+\s*=\s*[^\s>]+/gi, "")
-    .replace(/javascript:/gi, "");
-}
+/** Printify descriptions are third-party HTML: keep basic formatting only (allowlist sanitizer). */
+const sanitize = cleanProductHtml;
 
 const trimBreaks = (html: string) => html.replace(/^(?:\s|<br\s*\/?>)+|(?:\s|<br\s*\/?>)+$/gi, "");
 

@@ -11,6 +11,14 @@ export function storeLink(url: string = STORE_URL, content = "site") {
   return u.toString();
 }
 
+/**
+ * A path on this site ("/tienda", "/boletos?x=1"). Rejects "//other.site" and "/\other.site",
+ * which browsers treat as links to another site.
+ */
+export function isSitePath(href: string): boolean {
+  return /^\/(?![/\\])/.test(href) && !/[\s\\]/.test(href);
+}
+
 /** On-site shop path — keeps the browser on leonesponcebsn.com. */
 export function shopPath(content = "site") {
   return `/tienda?${new URLSearchParams({ utm_content: content }).toString()}`;

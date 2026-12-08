@@ -50,6 +50,16 @@ npm run panel:admin -- --name "Tu nombre" --email tu@email.com --out C:/Users/<y
 The temporary password goes only to that file. Sign in at `/publicar`, change it under **Mi cuenta**, delete the file, then create staff accounts under **Usuarios**.
 Accounts live in Sanity, so they work the same on localhost and in production.
 
+**Master key (PUBLICAR_SECRET):** signing in with an empty email and the master key only works while no admin account exists, and only with a key of 32+ characters. If every admin is locked out, add `PUBLICAR_MASTER_RECOVERY=1` to the server's `.env.production`, restart, sign in with the master key, fix the accounts, then remove the line and restart again.
+
+**Sign-in limits:** 5 failed attempts per IP and 5 per account every 15 minutes; after that the Panel asks to wait.
+
+### Server hardening (one time, on a server set up before December 2026)
+
+- Hide the nginx version: add `server_tokens off;` inside each `server { … }` block of `/etc/nginx/sites-available/leones`, then `nginx -t && systemctl reload nginx`.
+- Settings file readable by the app only: `chown leones:leones /srv/leones/shared/.env.production && chmod 600 /srv/leones/shared/.env.production` (release.sh now does this on every deploy).
+- SSH with keys only, plus fail2ban: first make sure you can sign in with an SSH key, then run `HARDEN_SSH=1 bash deploy/setup-server.sh` from the uploaded release folder. It leaves passwords on if it finds no key.
+
 ### Domain and email
 
 - Get access to the DNS for leonesponcebsn.com: the registrar, or wherever the nameservers point.

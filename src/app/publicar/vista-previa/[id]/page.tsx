@@ -27,7 +27,9 @@ export default function PreviewPage({ params }: { params: Promise<{ id: string }
 
 async function Preview({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!(await getPanelUser())) redirect("/publicar");
+  // Same rule as the Panel: signed in, and not still on a temporary password.
+  const user = await getPanelUser();
+  if (!user || user.mustChangePassword) redirect("/publicar");
   const post = await getPreviewPost(decodeURIComponent(id));
   const editHref = `/publicar?s=noticias&edit=${encodeURIComponent(id)}`;
 

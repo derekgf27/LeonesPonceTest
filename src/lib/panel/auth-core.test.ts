@@ -18,6 +18,7 @@ describe("password hashing", () => {
     expect(passwordProblem("corta")).not.toBeNull();
     expect(passwordProblem("aaaaaaaaaaaa")).not.toBeNull();
     expect(passwordProblem("leones-de-ponce-14")).toBeNull();
+    expect(passwordProblem("x".repeat(150) + "-leones-y".repeat(10))).not.toBeNull();
   });
 });
 
@@ -37,6 +38,13 @@ describe("sessions", () => {
     expect(verifySession(`${payload}.${mac}x`, key, 1_000)).toBeNull();
     expect(verifySession(token, "other-key", 1_000)).toBeNull();
     expect(verifySession(undefined, key, 1_000)).toBeNull();
+  });
+
+  it("carries the account's session version, and rejects a malformed one", () => {
+    const key = "test-key";
+    expect(verifySession(signSession({ uid: "u", exp: 2_000, v: 3 }, key), key, 1_000)).toEqual({ uid: "u", exp: 2_000, v: 3 });
+    const bad = signSession({ uid: "u", exp: 2_000, v: "3" as unknown as number }, key);
+    expect(verifySession(bad, key, 1_000)).toBeNull();
   });
 });
 

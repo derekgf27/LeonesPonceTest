@@ -5,7 +5,8 @@ describe("splitDescription", () => {
   it("separates features and care", () => {
     expect(splitDescription("Hola.<br/><br/>Product features<br/>- A<br/>- B<br/><br/>Care instructions<br/>- C<br/>")).toEqual({
       about: "Hola.",
-      features: "- A<br/>- B",
+      // The sanitizer normalises <br/> to <br />.
+      features: "- A<br />- B",
       care: "- C",
     });
   });

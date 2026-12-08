@@ -11,7 +11,7 @@ import {
 import { previewNow } from "@/lib/preview-clock";
 import { seasonState, type SeasonState } from "@/lib/offseason";
 import { liveAcSportsPaths } from "@/lib/acsports";
-import { storeProductPath } from "@/lib/store";
+import { isSitePath, storeProductPath } from "@/lib/store";
 import {
   getBsnGame,
   getBsnPlayer,
@@ -215,6 +215,12 @@ const GAME = `{
 
 // Public API
 
+/** No text, no bar; a link that isn't a page on this site (set in Studio, say) is dropped. */
+function safeAnnouncement(a: SiteSettings["announcement"] | undefined): SiteSettings["announcement"] {
+  if (!a?.text) return null;
+  return { text: a.text, href: a.href && isSitePath(a.href) ? a.href : null };
+}
+
 /** While the store is closed, an announcement that points to it is hidden too. */
 function withClosedStore(settings: SiteSettings): SiteSettings {
   const toStore = settings.announcement?.href?.startsWith("/tienda");
@@ -244,9 +250,7 @@ export async function getSettings(): Promise<SiteSettings> {
   const pick = <K extends keyof SiteSettings>(k: K) =>
     (s[k] as SiteSettings[K]) || defaultSettings[k];
   return withClosedStore({
-    announcement: (s.announcement as SiteSettings["announcement"])?.text
-      ? (s.announcement as SiteSettings["announcement"])
-      : null,
+    announcement: safeAnnouncement(s.announcement as SiteSettings["announcement"]),
     heroKicker: pick("heroKicker"),
     heroHeadline: pick("heroHeadline"),
     heroSubheadline: pick("heroSubheadline"),

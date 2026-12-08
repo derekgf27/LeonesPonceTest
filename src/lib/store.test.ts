@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { productPath, storeProductPath } from "./store";
+import { isSitePath, productPath, storeProductPath } from "./store";
 
 describe("storeProductPath", () => {
   it("keeps only AC Sports product paths", () => {
@@ -22,5 +22,17 @@ describe("productPath", () => {
 
   it("falls back to the store when it isn't a product page", () => {
     expect(productPath("https://acsports.shop/leones-basketball/", "jugador-x")).toBe("/tienda?utm_content=jugador-x");
+  });
+});
+
+describe("isSitePath", () => {
+  it("accepts paths on this site", () => {
+    for (const ok of ["/tienda", "/boletos?utm_content=x", "/noticias/abc#top", "/"]) expect(isSitePath(ok)).toBe(true);
+  });
+
+  it("rejects links that browsers send to another site", () => {
+    for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "javascript:alert(1)", "tienda", "/ /evil.com", ""]) {
+      expect(isSitePath(bad)).toBe(false);
+    }
   });
 });

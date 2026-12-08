@@ -33,6 +33,8 @@ id leones >/dev/null 2>&1 || useradd --system --home-dir "$APP" --shell /usr/sbi
 mkdir -p "$APP/releases" "$APP/shared"
 chown -R leones:leones "$APP"
 chmod 750 "$APP/shared"
+# If the settings file is already there, keep it readable by the app user only (release.sh does this too).
+[ -f "$APP/shared/.env.production" ] && chown leones:leones "$APP/shared/.env.production" && chmod 600 "$APP/shared/.env.production"
 
 echo "== Service and web server"
 install -m 644 "$HERE/leones.service" /etc/systemd/system/leones.service
@@ -47,6 +49,21 @@ echo "== Firewall: only SSH and web"
 ufw allow OpenSSH
 ufw allow 'Nginx Full'
 ufw --force enable
+
+# Optional: SSH with keys only (no passwords), plus fail2ban against repeated login attempts.
+# Run as HARDEN_SSH=1 bash deploy/setup-server.sh, only after confirming you can sign in with an SSH key.
+# It refuses to switch off passwords if no key is installed, so it can't lock you out that way.
+if [ "${HARDEN_SSH:-0}" = "1" ]; then
+  if grep -qs '^\(ssh-\|ecdsa-\|sk-\)' /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys; then
+    echo "== SSH: keys only, fail2ban"
+    printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/90-leones.conf
+    sshd -t && (systemctl reload ssh 2>/dev/null || systemctl reload sshd)
+    DEBIAN_FRONTEND=noninteractive apt-get -y install fail2ban
+    systemctl enable --now fail2ban
+  else
+    echo "!! No SSH key found in authorized_keys: password logins stay ON (otherwise you'd be locked out)."
+  fi
+fi
 
 echo
 echo "Done. Next: copy the settings file to $APP/shared/.env.production, then run deploy/release.sh."

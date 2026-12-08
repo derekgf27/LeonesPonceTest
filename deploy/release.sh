@@ -11,6 +11,9 @@ ENV_FILE="$APP/shared/.env.production"
 
 if [ "$(id -u)" -ne 0 ]; then echo "Run as root."; exit 1; fi
 [ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE (copy .env.production.server there first)."; exit 1; }
+# The settings hold the Sanity write token and the Panel master key: readable by the app user only.
+chown leones:leones "$ENV_FILE"
+chmod 600 "$ENV_FILE"
 [ -f "$TARBALL" ] || { echo "No such file: $TARBALL"; exit 1; }
 
 echo "== Unpacking into $DIR"

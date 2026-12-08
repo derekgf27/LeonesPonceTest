@@ -1,13 +1,17 @@
 "use server";
 
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { youtubeIdFromUrl } from "@/lib/data";
 import { hashPassword, normalizeEmail, passwordProblem, verifyPassword } from "@/lib/panel/auth-core";
 import { parseScore, plainTextToBlocks, prLocalToIso } from "@/lib/panel/format";
 import { getPanelPost } from "@/lib/panel/queries";
+import { clientIp, createLimiter } from "@/lib/rate-limit";
+import { isSitePath } from "@/lib/store";
 import {
+  bumpSessions,
   endSession,
   findUserByEmail,
   getPanelUser,
@@ -15,6 +19,7 @@ import {
   getWriteClient,
   logActivity,
   MASTER_ID,
+  masterKeyUsable,
   newPrivateId,
   slugify,
   startSession,
@@ -28,33 +33,68 @@ const CATEGORIES: PostCategory[] = ["fichajes", "juegos", "comunicados", "comuni
 const TIERS = ["principal", "oficial", "aliado"] as const;
 type Client = NonNullable<ReturnType<typeof getWriteClient>>;
 
+/** An error whose message is meant for staff; anything else is logged and shown as a generic message. */
+class PanelError extends Error {}
+
+const NOT_FOUND = "Ese elemento no existe o no se puede cambiar desde aquí.";
+
+/**
+ * Ids come from the form, so they are user input: every write first checks the document
+ * is the kind this action is for (a player action can't touch settings, accounts, etc.).
+ */
+async function isType(client: Client, id: string, type: string): Promise<boolean> {
+  if (!id) return false;
+  return client.fetch<boolean>(`count(*[_id == $id && _type == $type]) > 0`, { id, type });
+}
+
+async function expectType(client: Client, id: string, type: string) {
+  if (!(await isType(client, id, type))) throw new PanelError(NOT_FOUND);
+}
+
 const done = (section: string, message: string): never =>
   redirect(`/publicar?s=${section}&ok=${encodeURIComponent(message)}`);
 const failed = (section: string, message: string): never =>
   redirect(`/publicar?s=${section}&err=${encodeURIComponent(message)}`);
 
 function fail(e: unknown): FormState {
-  return { error: e instanceof Error ? e.message : "Algo salió mal. Intenta de nuevo." };
+  if (e instanceof PanelError) return { error: e.message };
+  // Sanity/network details stay in the server log, not on staff screens.
+  console.error("[panel]", e);
+  return { error: "Algo salió mal. Intenta de nuevo; si sigue pasando, avisa a un administrador." };
 }
 
 /** Every write goes through this: a signed-in, active account (admin when required) and a writable Sanity. */
 async function writer({ admin = false, temporaryOk = false } = {}): Promise<{ client: Client; user: PanelUser }> {
   const user = await getPanelUser();
-  if (!user) throw new Error("Tu sesión terminó. Vuelve a entrar.");
+  if (!user) throw new PanelError("Tu sesión terminó. Vuelve a entrar.");
   // A temporary password (set by an admin) only lets the person choose their own.
-  if (user.mustChangePassword && !temporaryOk) throw new Error("Primero crea tu propia contraseña.");
-  if (admin && user.role !== "admin") throw new Error("Solo un administrador puede hacer esto.");
+  if (user.mustChangePassword && !temporaryOk) throw new PanelError("Primero crea tu propia contraseña.");
+  if (admin && user.role !== "admin") throw new PanelError("Solo un administrador puede hacer esto.");
   const client = getWriteClient();
-  if (!client) throw new Error("Falta SANITY_WRITE_TOKEN o el project ID de Sanity.");
+  if (!client) throw new PanelError("Falta SANITY_WRITE_TOKEN o el project ID de Sanity.");
   return { client, user };
+}
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+/** The real file type from its first bytes (the browser's label can be anything). No SVG: it can carry scripts. */
+function imageKind(bytes: Buffer): "image/jpeg" | "image/png" | "image/webp" | "image/gif" | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  if (bytes.length >= 6 && /^GIF8[79]a$/.test(bytes.toString("ascii", 0, 6))) return "image/gif";
+  return null;
 }
 
 async function uploadImage(client: Client, file: FormDataEntryValue | null) {
   if (!(file instanceof File) || file.size === 0) return null;
-  if (!file.type.startsWith("image/")) throw new Error("El archivo debe ser una imagen.");
-  const asset = await client.assets.upload("image", Buffer.from(await file.arrayBuffer()), {
+  if (file.size > MAX_IMAGE_BYTES) throw new PanelError("La foto pesa demasiado (máximo 8 MB).");
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const kind = imageKind(bytes);
+  if (!kind) throw new PanelError("La foto debe ser JPG, PNG, WebP o GIF.");
+  const asset = await client.assets.upload("image", bytes, {
     filename: file.name || "foto.jpg",
-    contentType: file.type,
+    contentType: kind,
   });
   return { _type: "reference" as const, _ref: asset._id };
 }
@@ -76,6 +116,14 @@ const sameSecret = (a: string, b: string) =>
 /** Dummy hash so a login attempt for an unknown email costs the same time as a real one. */
 const DUMMY_HASH = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
+/**
+ * Failed sign-ins: 5 per IP and 5 per account (or the master key) every 15 minutes.
+ * Checked before the slow password hash, so a flood of attempts can't tie up the server.
+ */
+const failedByIp = createLimiter({ max: 5, windowMs: 15 * 60_000 });
+const failedByAccount = createLimiter({ max: 5, windowMs: 15 * 60_000 });
+const TOO_MANY = { error: "Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo." };
+
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
   const secret = getPublicarSecret();
   if (!secret) return { error: "Falta configurar PUBLICAR_SECRET en el servidor." };
@@ -83,24 +131,43 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
   const password = String(form.get("password") ?? "");
   const wrong = { error: email ? "Correo o contraseña incorrectos." : "Clave incorrecta." };
 
+  const ipKey = `ip:${clientIp(await headers())}`;
+  const accountKey = `account:${email || MASTER_ID}`;
+  if (failedByIp.blocked(ipKey) || failedByAccount.blocked(accountKey)) return TOO_MANY;
+  const failedAttempt = (result: FormState = wrong) => {
+    failedByIp.hit(ipKey);
+    failedByAccount.hit(accountKey);
+    return result;
+  };
+
   let user: PanelUser;
+  let version = 0;
   if (!email) {
-    // Master key: first setup and recovery.
-    if (!sameSecret(password, secret)) return wrong;
+    // Master key: only for first setup (no admin account yet) or with PUBLICAR_MASTER_RECOVERY=1.
+    if (!sameSecret(password, secret)) return failedAttempt();
+    if (!(await masterKeyUsable())) {
+      return { error: "La clave maestra está desactivada porque ya hay cuentas de administrador. Entra con tu correo." };
+    }
     user = { id: MASTER_ID, name: "Administrador (clave maestra)", email: null, role: "admin" };
   } else {
+    if (password.length > 200) return failedAttempt();
     const doc = await findUserByEmail(email);
     const ok = verifyPassword(password, doc?.passwordHash ?? DUMMY_HASH);
-    if (!doc || !ok) return wrong;
+    if (!doc || !ok) return failedAttempt();
     if (!doc.active) return { error: "Esta cuenta está desactivada. Habla con un administrador." };
     user = { id: doc._id, name: doc.name, email: doc.email, role: doc.role === "admin" ? "admin" : "editor" };
+    version = doc.sessionVersion ?? 0;
   }
-  await startSession(user.id);
+  failedByAccount.reset(accountKey);
+  await startSession(user.id, version);
   await logActivity(user, "Entró al panel");
   redirect("/publicar");
 }
 
+/** Signing out ends this account's sessions on every device. */
 export async function logout() {
+  const user = await getPanelUser();
+  if (user) await bumpSessions(user.id).catch(() => {});
   await endSession();
   redirect("/publicar");
 }
@@ -195,6 +262,7 @@ export async function savePost(_prev: FormState, form: FormData): Promise<FormSt
 export async function discardDraft(form: FormData) {
   const id = str(form, "id");
   const { client, user } = await writer();
+  if (!(await isType(client, `drafts.${id}`, "post"))) failed("noticias", NOT_FOUND);
   const title = await client.fetch<string | null>(`*[_id == $id][0].title`, { id: `drafts.${id}` });
   await client.delete(`drafts.${id}`);
   await logActivity(user, "Descartó borrador de noticia", title ?? undefined);
@@ -205,9 +273,10 @@ export async function deletePost(form: FormData) {
   const id = str(form, "id");
   const { client, user } = await writer();
   const post = await client.fetch<{ title: string; slug: string } | null>(
-    `*[_id in [$id, $draft]][0]{ title, "slug": slug.current }`,
+    `*[_type == "post" && _id in [$id, $draft]][0]{ title, "slug": slug.current }`,
     { id, draft: `drafts.${id}` },
   );
+  if (!post || id.startsWith("drafts.")) failed("noticias", NOT_FOUND);
   await client.transaction().delete(id).delete(`drafts.${id}`).commit();
   await logActivity(user, "Borró noticia", post?.title);
   updateTag("post");
@@ -232,6 +301,8 @@ export async function saveGame(_prev: FormState, form: FormData): Promise<FormSt
 
   try {
     const { client, user } = await writer();
+    if (id) await expectType(client, id, "game");
+    await expectType(client, opponentId, "team");
     const set: Record<string, unknown> = { opponent: { _type: "reference", _ref: opponentId }, date, home };
     const unset: string[] = [];
     const optional = { venue: str(form, "venue"), phase: str(form, "phase"), broadcast: str(form, "broadcast"), leonesScore, opponentScore };
@@ -255,6 +326,7 @@ export async function saveGame(_prev: FormState, form: FormData): Promise<FormSt
 export async function deleteGame(form: FormData) {
   const id = str(form, "id");
   const { client, user } = await writer();
+  if (!(await isType(client, id, "game"))) failed("juegos", NOT_FOUND);
   const label = await client.fetch<string | null>(`*[_id == $id][0].opponent->name`, { id });
   const pinned = await client.fetch<string | null>(`*[_id == "siteSettings"][0].nextGame._ref`);
   if (pinned === id) await client.patch("siteSettings").unset(["nextGame"]).commit();
@@ -269,6 +341,7 @@ export async function setNextGame(_prev: FormState, form: FormData): Promise<For
   const gameId = str(form, "nextGameId");
   try {
     const { client, user } = await writer();
+    if (gameId) await expectType(client, gameId, "game");
     await client.createIfNotExists({ _id: "siteSettings", _type: "siteSettings" });
     const patch = client.patch("siteSettings");
     await (gameId ? patch.set({ nextGame: { _type: "reference", _ref: gameId } }) : patch.unset(["nextGame"])).commit();
@@ -307,6 +380,8 @@ export async function saveStandings(_prev: FormState, form: FormData): Promise<F
   }
   try {
     const { client, user } = await writer();
+    await expectType(client, tableId, "standingsTable");
+    for (const row of clean) await expectType(client, row.team._ref, "team");
     const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id: tableId });
     if (!name) return { error: "Esa tabla ya no existe." };
     await client.patch(tableId).set({ rows: clean }).commit();
@@ -334,6 +409,7 @@ export async function savePlayer(_prev: FormState, form: FormData): Promise<Form
 
   try {
     const { client, user } = await writer();
+    if (id) await expectType(client, id, "player");
     const photo = await uploadImage(client, form.get("photo"));
     const set: Record<string, unknown> = {
       name,
@@ -376,6 +452,7 @@ export async function savePlayer(_prev: FormState, form: FormData): Promise<Form
 export async function deletePlayer(form: FormData) {
   const id = str(form, "id");
   const { client, user } = await writer();
+  if (!(await isType(client, id, "player"))) failed("plantel", NOT_FOUND);
   const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id });
   const refs = await client.fetch<number>(`count(*[references($id)])`, { id });
   if (refs > 0) {
@@ -403,6 +480,7 @@ export async function saveSponsor(_prev: FormState, form: FormData): Promise<For
 
   try {
     const { client, user } = await writer({ admin: true });
+    if (id) await expectType(client, id, "sponsor");
     const logo = await uploadImage(client, form.get("logo"));
     if (!id && !logo) return { error: "El logo es obligatorio para un auspiciador nuevo." };
     const set: Record<string, unknown> = { name, tier, active: form.get("active") === "on" };
@@ -428,6 +506,7 @@ export async function saveSponsor(_prev: FormState, form: FormData): Promise<For
 export async function deleteSponsor(form: FormData) {
   const id = str(form, "id");
   const { client, user } = await writer({ admin: true });
+  if (!(await isType(client, id, "sponsor"))) failed("auspiciadores", NOT_FOUND);
   const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id });
   await client.delete(id);
   await logActivity(user, "Borró auspiciador", name ?? undefined);
@@ -442,7 +521,7 @@ export async function saveAnnouncement(_prev: FormState, form: FormData): Promis
   const text = str(form, "text");
   const href = str(form, "href");
   if (enabled && !text) return { error: "Escribe el texto del anuncio, o desactívalo." };
-  if (href && !href.startsWith("/")) return { error: "El enlace debe ser una página del sitio, por ejemplo /tienda o /boletos." };
+  if (href && !isSitePath(href)) return { error: "El enlace debe ser una página del sitio, por ejemplo /tienda o /boletos." };
   try {
     const { client, user } = await writer();
     await client.createIfNotExists({ _id: "siteSettings", _type: "siteSettings" });
@@ -486,6 +565,7 @@ export async function addMedia(_prev: FormState, form: FormData): Promise<FormSt
 export async function deleteMedia(form: FormData) {
   const id = str(form, "id");
   const { client, user } = await writer();
+  if (!(await isType(client, id, "mediaItem"))) failed("media", NOT_FOUND);
   const caption = await client.fetch<string | null>(`*[_id == $id][0].caption`, { id });
   await client.delete(id);
   await logActivity(user, "Borró de Media", caption ?? undefined);
@@ -533,10 +613,13 @@ export async function updateAccount(form: FormData) {
   const op = str(form, "op");
   const { client, user } = await writer({ admin: true });
   if (id === user.id && (op === "deactivate" || op === "editor")) failed("usuarios", "No puedes quitarte tu propio acceso de administrador.");
+  if (!(await isType(client, id, "panelUser"))) failed("usuarios", NOT_FOUND);
   const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id });
   const patch: Record<string, unknown> =
     op === "activate" ? { active: true } : op === "deactivate" ? { active: false } : op === "admin" ? { role: "admin" } : { role: "editor" };
   await client.patch(id).set(patch).commit();
+  // A changed role or a deactivation applies to sessions already open.
+  if (op !== "activate") await bumpSessions(id);
   const label =
     ({ activate: "Activó cuenta", deactivate: "Desactivó cuenta", admin: "Hizo administrador a", editor: "Hizo editor a" } as Record<string, string>)[op] ??
     "Editó cuenta";
@@ -549,11 +632,14 @@ export async function resetAccountPassword(_prev: FormState, form: FormData): Pr
   const password = String(form.get("password") ?? "");
   const problem = passwordProblem(password);
   if (problem) return { error: problem };
+  let name: string | null = null;
   try {
     const { client, user } = await writer({ admin: true });
-    const name = await client.fetch<string | null>(`*[_id == $id && _type == "panelUser"][0].name`, { id });
+    name = await client.fetch<string | null>(`*[_id == $id && _type == "panelUser"][0].name`, { id });
     if (!name) return { error: "Esa cuenta ya no existe." };
     await client.patch(id).set({ passwordHash: hashPassword(password), mustChangePassword: true }).commit();
+    // Whoever had the old password is signed out everywhere.
+    await bumpSessions(id);
     await logActivity(user, "Le dio contraseña temporal a", name);
   } catch (e) {
     return fail(e);
@@ -565,6 +651,7 @@ export async function deleteAccount(form: FormData) {
   const id = str(form, "id");
   const { client, user } = await writer({ admin: true });
   if (id === user.id) failed("usuarios", "No puedes borrar tu propia cuenta.");
+  if (!(await isType(client, id, "panelUser"))) failed("usuarios", NOT_FOUND);
   const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id });
   await client.delete(id);
   await logActivity(user, "Borró cuenta", name ?? undefined);
@@ -576,20 +663,23 @@ export async function changeOwnPassword(_prev: FormState, form: FormData): Promi
   const next = String(form.get("next") ?? "");
   const problem = passwordProblem(next);
   if (problem) return { error: problem };
+  let wasTemporary = false;
   try {
     const { client, user } = await writer({ temporaryOk: true });
     if (user.id === MASTER_ID) return { error: "La clave maestra se cambia en la configuración del servidor (PUBLICAR_SECRET)." };
-    const doc = await client.fetch<{ passwordHash: string } | null>(`*[_id == $id][0]{ passwordHash }`, { id: user.id });
+    const doc = await client.fetch<{ passwordHash: string } | null>(`*[_id == $id && _type == "panelUser"][0]{ passwordHash }`, { id: user.id });
     if (!doc || !verifyPassword(current, doc.passwordHash)) return { error: "Tu contraseña actual no es correcta." };
     if (next === current) return { error: "La nueva contraseña tiene que ser distinta a la actual." };
     await client.patch(user.id).set({ passwordHash: hashPassword(next), mustChangePassword: false }).commit();
+    // Other devices are signed out; this one gets a fresh session.
+    await startSession(user.id, await bumpSessions(user.id));
     await logActivity(user, user.mustChangePassword ? "Creó su contraseña" : "Cambió su contraseña");
-    if (user.mustChangePassword) {
-      return done("noticias", "Listo, ya tienes tu propia contraseña. Bienvenido al Panel.");
-    }
+    wasTemporary = user.mustChangePassword === true;
   } catch (e) {
     return fail(e);
   }
+  // Redirects stay outside try/catch: Next.js signals them by throwing.
+  if (wasTemporary) return done("noticias", "Listo, ya tienes tu propia contraseña. Bienvenido al Panel.");
   return done("cuenta", "Tu contraseña fue cambiada.");
 }
 

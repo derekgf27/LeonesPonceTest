@@ -80,7 +80,27 @@ if (process.env.NODE_ENV === "production") {
   }
 }
 
+/**
+ * Security headers on every response. The CSP only sets what can't break the site
+ * (no framing by other sites, no plugins, forms only to us); a full script policy
+ * would need per-request nonces, which turns off static pages.
+ */
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // No payment=(): AC Sports' checkout runs in an iframe here and may use Apple Pay / Google Pay.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // Browsers only honour this over HTTPS; no includeSubDomains until every subdomain has a certificate.
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   async redirects() {
     return legacyRedirects.map(([source, destination]) => ({ source, destination, statusCode: 301 }));
   },

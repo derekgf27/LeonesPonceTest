@@ -5,14 +5,20 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { inquiryEmail, looksAutomated, parseInquiry, type Inquiry, type InquiryError } from "@/lib/inquiries";
 import { getWriteClient, newPrivateId } from "@/lib/publicar";
+import { clientIp, createLimiter } from "@/lib/rate-limit";
 
 /** `code` lets the form show the message in the visitor's language. */
 export type NewsletterState = {
   status: "idle" | "ok" | "error";
-  code: "" | "ok" | "invalid" | "unavailable" | "failed";
+  code: "" | "ok" | "invalid" | "unavailable" | "failed" | "busy";
 };
 
+/** At most 5 sign-ups per visitor every 10 minutes, so nobody can mass-subscribe other people's emails. */
+const signups = createLimiter({ max: 5, windowMs: 10 * 60_000 });
+
 export async function subscribe(_prev: NewsletterState, formData: FormData): Promise<NewsletterState> {
+  // Bots (hidden field filled, or sent too fast) get the same "check your inbox" as people; nothing is sent.
+  if (looksAutomated(formData, Date.now())) return { status: "ok", code: "ok" };
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { status: "error", code: "invalid" };
@@ -24,12 +30,17 @@ export async function subscribe(_prev: NewsletterState, formData: FormData): Pro
     return { status: "error", code: "unavailable" };
   }
 
+  const ip = `ip:${clientIp(await headers())}`;
+  if (signups.blocked(ip)) return { status: "error", code: "busy" };
+  signups.hit(ip);
+
   const dc = key.split("-").at(-1);
   const hash = createHash("md5").update(email).digest("hex");
   const res = await fetch(`https://${dc}.api.mailchimp.com/3.0/lists/${audience}/members/${hash}`, {
     method: "PUT",
     headers: { Authorization: `Basic ${Buffer.from(`any:${key}`).toString("base64")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ email_address: email, status_if_new: "subscribed", tags: ["sitio-web"] }),
+    // "pending": Mailchimp emails a confirmation link first (double opt-in), so only the owner of the address can join.
+    body: JSON.stringify({ email_address: email, status_if_new: "pending", tags: ["sitio-web"] }),
   });
 
   if (!res.ok) return { status: "error", code: "failed" };

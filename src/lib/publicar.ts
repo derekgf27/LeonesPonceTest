@@ -5,7 +5,9 @@
  * ("panel.user.*", "panel.log.*"): Sanity never serves those on the public API,
  * only with the server's token. Passwords are stored as salted scrypt hashes.
  * PUBLICAR_SECRET is the master key: it signs sessions and, with an empty email,
- * logs in as the built-in administrator (first setup / recovery).
+ * logs in as the built-in administrator. That login only works for first setup
+ * (no active admin account yet) or when PUBLICAR_MASTER_RECOVERY=1 is set on the server,
+ * and only with a long key (32+ characters).
  */
 import { randomBytes } from "node:crypto";
 import { createClient, type SanityClient } from "@sanity/client";
@@ -27,8 +29,21 @@ export type PanelUser = {
   mustChangePassword?: boolean;
 };
 
+/** No fallback: without PUBLICAR_SECRET nobody can sign in (it used to borrow the webhook secret). */
 export function getPublicarSecret() {
-  return process.env.PUBLICAR_SECRET || process.env.SANITY_REVALIDATE_SECRET || "";
+  return process.env.PUBLICAR_SECRET ?? "";
+}
+
+const MASTER_KEY_MIN_LENGTH = 32;
+
+/** Whether the master-key login is allowed right now: long key, and first setup or explicit recovery. */
+export async function masterKeyUsable(): Promise<boolean> {
+  if (getPublicarSecret().length < MASTER_KEY_MIN_LENGTH) return false;
+  if (process.env.PUBLICAR_MASTER_RECOVERY === "1") return true;
+  const client = getWriteClient();
+  if (!client) return false;
+  const admins = await client.fetch<number>(`count(*[_type == "panelUser" && role == "admin" && active != false])`);
+  return admins === 0;
 }
 
 export function getWriteClient(): SanityClient | null {
@@ -58,6 +73,7 @@ type UserDoc = {
   active: boolean;
   passwordHash: string;
   mustChangePassword?: boolean;
+  sessionVersion?: number;
 };
 
 export async function findUserByEmail(email: string): Promise<UserDoc | null> {
@@ -71,11 +87,14 @@ export async function getPanelUser(): Promise<PanelUser | null> {
   const key = getPublicarSecret();
   const claims = verifySession((await cookies()).get(PUBLICAR_COOKIE)?.value, key, Date.now());
   if (!claims) return null;
-  if (claims.uid === MASTER_ID) return MASTER_USER;
+  // Master sessions end as soon as an admin account exists (unless recovery is switched on).
+  if (claims.uid === MASTER_ID) return (await masterKeyUsable()) ? MASTER_USER : null;
   const client = getWriteClient();
   if (!client) return null;
   const doc = await client.fetch<UserDoc | null>(`*[_id == $id && _type == "panelUser"][0]`, { id: claims.uid });
   if (!doc || !doc.active) return null;
+  // Signing out, a password change or an admin's change ends older sessions on every device.
+  if ((claims.v ?? 0) !== (doc.sessionVersion ?? 0)) return null;
   return {
     id: doc._id,
     name: doc.name,
@@ -85,9 +104,9 @@ export async function getPanelUser(): Promise<PanelUser | null> {
   };
 }
 
-export async function startSession(uid: string) {
+export async function startSession(uid: string, v = 0) {
   const exp = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
-  (await cookies()).set(PUBLICAR_COOKIE, signSession({ uid, exp }, getPublicarSecret()), {
+  (await cookies()).set(PUBLICAR_COOKIE, signSession({ uid, exp, v }, getPublicarSecret()), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -98,6 +117,14 @@ export async function startSession(uid: string) {
 
 export async function endSession() {
   (await cookies()).set(PUBLICAR_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
+}
+
+/** Ends every existing session of an account; returns the new version (to keep the current person signed in). */
+export async function bumpSessions(id: string): Promise<number> {
+  const client = getWriteClient();
+  if (!client || id === MASTER_ID) return 0;
+  const doc = await client.patch(id).setIfMissing({ sessionVersion: 0 }).inc({ sessionVersion: 1 }).commit<{ sessionVersion?: number }>();
+  return doc.sessionVersion ?? 0;
 }
 
 export function newPrivateId(kind: "user" | "log" | "inquiry") {
