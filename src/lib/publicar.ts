@@ -131,7 +131,13 @@ export function newPrivateId(kind: "user" | "log" | "inquiry") {
   return `panel.${kind}.${Date.now().toString(36)}${randomBytes(4).toString("hex")}`;
 }
 
-/** Append-only activity log ("who changed what"). Never blocks the action it records. */
+/**
+ * Entries kept in the activity log. Older ones are deleted so the log can't grow toward Sanity's document
+ * limit (10k on the Free plan). The Actividad section shows the latest 100.
+ */
+export const ACTIVITY_LOG_KEEP = 500;
+
+/** Activity log ("who changed what"), trimmed to the newest ACTIVITY_LOG_KEEP. Never blocks the action it records. */
 export async function logActivity(user: PanelUser, action: string, target?: string) {
   const client = getWriteClient();
   if (!client) return;
@@ -146,4 +152,20 @@ export async function logActivity(user: PanelUser, action: string, target?: stri
       ...(target ? { target } : {}),
     })
     .catch(() => {});
+  await trimActivityLog().catch(() => {});
+}
+
+/** Deletes log entries beyond the newest ACTIVITY_LOG_KEEP (at most 200 per call, so one call stays small). */
+export async function trimActivityLog(keep = ACTIVITY_LOG_KEEP) {
+  const client = getWriteClient();
+  if (!client) return 0;
+  const old = await client.fetch<string[]>(
+    `*[_type == "panelLog"] | order(at desc)[$keep...$end]._id`,
+    { keep, end: keep + 200 },
+  );
+  if (old.length === 0) return 0;
+  const tx = client.transaction();
+  for (const id of old) tx.delete(id);
+  await tx.commit({ visibility: "async" });
+  return old.length;
 }
