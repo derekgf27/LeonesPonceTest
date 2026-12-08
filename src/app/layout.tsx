@@ -47,7 +47,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://leonesponcebsn.com"
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "Leones de Ponce | Baloncesto Superior Nacional", template: "%s | Leones de Ponce" },
+  title: { default: "Leones de Ponce", template: "%s | Leones de Ponce" },
   description:
     "Sitio oficial de los Leones de Ponce del BSN. Noticias, roster, calendario, boletos y la tienda oficial de la franquicia con 14 campeonatos.",
   openGraph: {

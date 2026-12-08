@@ -21,7 +21,7 @@ import { Tx } from "@/components/ciudad/T";
 export const metadata: Metadata = {
   title: "Equipo",
   description:
-    "Roster 2026 y cuerpo técnico de los Leones de Ponce en el Baloncesto Superior Nacional.",
+    "Roster 2027 y cuerpo técnico de los Leones de Ponce en el Baloncesto Superior Nacional.",
   alternates: { canonical: "/equipo" },
 };
 
