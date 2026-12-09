@@ -14,6 +14,7 @@ import {
   parseBsnRecentGames,
   parseBsnRecord,
   parseBsnRoster,
+  parseBsnSchedule,
   parseBsnPlayerLines,
   parseBsnTeamSeason,
   parseBsnTeamSeasonStats,
@@ -23,6 +24,7 @@ import {
   type BsnPlayerStats,
   type BsnPlayerLine,
   type BsnRosterEntry,
+  type BsnScheduleGame,
   type BsnTeamSeasonStats,
 } from "@/lib/bsn-parse";
 
@@ -176,4 +178,26 @@ export async function getBsnPlayerLines(): Promise<BsnPlayerLine[]> {
   cacheLife("hours");
   cacheTag("bsn");
   return parseBsnPlayerLines(await bsnGraphql("leonesPlayerStats", PLAYER_STATS_QUERY, { code: LEONES_CODE, first: 50 }));
+}
+
+const SCHEDULE_QUERY = `query getTeamCalendar($teamCode: String!, $fromDate: String!, $toDate: String!) {
+  matches(teamCode: $teamCode, fromDate: $fromDate, toDate: $toDate) {
+    providerId startAt status
+    homeTeam { code nickname score }
+    visitorTeam { code nickname score }
+    venue { name }
+    broadcastPlatforms isFinals gameNumber
+    series { name }
+  }
+}`;
+
+/**
+ * Every Leones game BSN has between two dates (YYYY-MM-DD), playoffs included, with final scores and
+ * the ids of their box scores. Empty if BSN can't be reached.
+ */
+export async function getBsnSchedule(fromDate: string, toDate: string): Promise<BsnScheduleGame[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("bsn");
+  return parseBsnSchedule(await bsnGraphql("getTeamCalendar", SCHEDULE_QUERY, { teamCode: LEONES_CODE, fromDate, toDate }));
 }

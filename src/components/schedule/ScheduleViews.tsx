@@ -118,7 +118,11 @@ export function ScheduleViews({
   // null until the reader picks a view: then the screen size decides (CSS on first paint, so phones never flash the grid).
   const [chosen, setView] = useState<View | null>(null);
   const phone = usePhone();
-  const view: View = chosen ?? (phone ? "list" : "calendar");
+  // Offseason: the list (newest first) reads as last season's results, on every screen.
+  const recap = pastSeason != null;
+  const view: View = chosen ?? (recap || phone ? "list" : "calendar");
+  // In season, before a pick, CSS shows the right view for the screen size on first paint.
+  const byScreen = chosen === null && !recap;
   const today = prParts(now);
 
   const firstMonth = useMemo<MonthCursor>(() => {
@@ -181,7 +185,7 @@ export function ScheduleViews({
     <section aria-labelledby="schedule-title">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-t-[3px] border-ink pt-4">
         <h2 id="schedule-title" className="font-wordmark text-[clamp(2rem,4.5vw,3.25rem)] leading-[0.95] uppercase">
-          {pastSeason != null ? tx(`Juegos de la temporada ${pastSeason}`, `${pastSeason} season games`) : tx("Juegos", "Games")}
+          {pastSeason != null ? tx(`Resultados ${pastSeason}`, `${pastSeason} results`) : tx("Juegos", "Games")}
         </h2>
         <div role="group" aria-label={tx("Vista del calendario", "Calendar view")} className="inline-flex border-2 border-ink">
           <button
@@ -213,8 +217,8 @@ export function ScheduleViews({
         <p className="border-y-[3px] border-ink py-14 text-center font-wordmark text-3xl uppercase">{tx("El calendario se publicará pronto.", "The schedule will be published soon.")}</p>
       )}
 
-      {games.length > 0 && (chosen === null || view === "list") && (
-        <div className={chosen === null ? "md:hidden" : undefined}>
+      {games.length > 0 && (byScreen || view === "list") && (
+        <div className={byScreen ? "md:hidden" : undefined}>
           {months.map(([month, list]) => (
             <div key={month} className="mb-10">
               <h3 className="mb-2 font-heritage text-sm tracking-[0.28em] uppercase">{month}</h3>
@@ -233,8 +237,8 @@ export function ScheduleViews({
         </div>
       )}
 
-      {games.length > 0 && (chosen === null || view === "calendar") && (
-        <div className={clsx("border-[3px] border-ink", chosen === null && "hidden md:block")}>
+      {games.length > 0 && (byScreen || view === "calendar") && (
+        <div className={clsx("border-[3px] border-ink", byScreen && "hidden md:block")}>
           <div className="flex items-center justify-between gap-3 border-b-[3px] border-ink px-4 py-4 sm:px-5">
             <button
               type="button"
@@ -402,7 +406,7 @@ function CalendarGameChip({
             "opacity-90",
           )}
         >
-          {played ? `${game.leonesScore}-${game.opponentScore}` : fmtTime(locale, game.date)}
+          {played ? `${won ? "W" : "L"} ${game.leonesScore}-${game.opponentScore}` : fmtTime(locale, game.date)}
         </span>
       </button>
 
@@ -457,7 +461,7 @@ function CalendarGameChip({
                   <dt className="w-16 shrink-0 text-bone/70">{tx("Marcador", "Score")}</dt>
                   <dd className="font-semibold tabular-nums text-white">
                     {game.leonesScore}-{game.opponentScore}{" "}
-                    <span className={won ? "text-gold" : "text-bone/80"}>{won ? tx("G", "W") : tx("P", "L")}</span>
+                    <span className={won ? "text-gold" : "text-bone/80"}>{won ? "W" : "L"}</span>
                   </dd>
                 </div>
               )}
@@ -481,7 +485,15 @@ function CalendarGameChip({
                   {tx("Leer crónica", "Read recap")}
                 </Link>
               )}
-              {!upcoming && !game.recapSlug && (
+              {played && game.boxScoreId && (
+                <Link
+                  href={`/juegos/marcador/${game.boxScoreId}`}
+                  className="inline-flex min-h-12 items-center justify-center border border-bone/40 px-5 py-3 text-sm font-bold tracking-[0.12em] uppercase transition hover:bg-bone hover:text-ink"
+                >
+                  {tx("Ver box score", "View box score")}
+                </Link>
+              )}
+              {!upcoming && !game.recapSlug && !game.boxScoreId && (
                 <p className="text-center text-sm text-bone/80">{tx("Juego finalizado", "Game over")}</p>
               )}
             </div>
@@ -531,13 +543,21 @@ function GameRow({ game, upcoming }: { game: Game; upcoming: boolean }) {
             )}
             aria-label={won ? tx("Victoria", "Win") : tx("Derrota", "Loss")}
           >
-            {won ? tx("G", "W") : tx("P", "L")}
+            {won ? "W" : "L"}
           </span>
           <p className="font-display text-3xl tabular-nums">
             {game.leonesScore}
             <span className="mx-1 text-crimson">–</span>
             {game.opponentScore}
           </p>
+          {game.boxScoreId && (
+            <Link
+              href={`/juegos/marcador/${game.boxScoreId}`}
+              className="inline-flex min-h-11 items-center text-xs font-bold tracking-[0.12em] uppercase underline-offset-4 hover:underline"
+            >
+              Box score
+            </Link>
+          )}
           {game.recapSlug && (
             <Link
               href={`/noticias/${game.recapSlug}`}

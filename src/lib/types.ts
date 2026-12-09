@@ -100,6 +100,8 @@ export interface Game {
   ticketUrl: string | null;
   broadcast: string | null;
   recapSlug: string | null;
+  /** BSN game id of the box score (/juegos/marcador/[id]), once the game is final on BSN. */
+  boxScoreId?: string | null;
 }
 
 /** The home page's "Último juego" card. */

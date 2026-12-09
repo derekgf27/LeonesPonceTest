@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { RuledStandings } from "@/components/ciudad/cards";
 import { CiudadShop } from "@/components/ciudad/CiudadShop";
 import { PageMasthead } from "@/components/ciudad/PageMasthead";
 import { CiudadHeading } from "@/components/ciudad/parts";
 import { ScheduleViews } from "@/components/schedule/ScheduleViews";
-import { getGames, getLeonesRecord, getNow, getProducts, getRecentResults, getStandings, record } from "@/lib/data";
+import { FacebookIcon, InstagramIcon, XIcon, YoutubeIcon } from "@/components/icons";
+import { getGames, getLeonesRecord, getNow, getProducts, getRecentResults, getSettings, getStandings, record } from "@/lib/data";
 import { seasonState } from "@/lib/offseason";
 import { Tx } from "@/components/ciudad/T";
 
@@ -15,13 +17,14 @@ export const metadata: Metadata = {
 };
 
 export default async function CalendarioPage() {
-  const [games, standings, products, now, results, bsnRecord] = await Promise.all([
+  const [games, standings, products, now, results, bsnRecord, settings] = await Promise.all([
     getGames(),
     getStandings(),
     getProducts(),
     getNow(),
     getRecentResults(),
     getLeonesRecord(),
+    getSettings(),
   ]);
   // Offseason: everything below is last season's, and every label says so.
   const { offseason, season } = seasonState(games, results, now);
@@ -35,11 +38,39 @@ export default async function CalendarioPage() {
   const played = bsnRecord ? bsnRecord.w + bsnRecord.l : games.length;
   const tables = standings.filter((t) => t.rows.length > 0);
 
-  const figures = [
-    rec.w + rec.l > 0 ? { es: `Récord${yr}`, en: `Record${yr}`, value: `${rec.w}–${rec.l}` } : null,
-    homeRec.w + homeRec.l > 0 ? { es: `En casa${yr}`, en: `Home${yr}`, value: `${homeRec.w}–${homeRec.l}` } : null,
-    played ? { es: `Juegos${yr}`, en: `Games${yr}`, value: String(played) } : null,
-  ].filter((f): f is { es: string; en: string; value: string } => Boolean(f));
+  // The group place as BSN shows it ("4to") → 4.º / 4th.
+  const place = Number(bsnRecord?.group?.place.match(/\d+/)?.[0] ?? NaN);
+  const placeEn = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+  const group = bsnRecord?.group && Number.isFinite(place) ? { name: bsnRecord.group.name, place } : null;
+
+  type Figure = { es: string; en: string; value: ReactNode };
+  // Offseason: the season's final line (record, group place, home record) instead of running totals.
+  const figures = (
+    (past != null
+      ? [
+          rec.w + rec.l > 0 ? { es: `Récord final${yr}`, en: `Final record${yr}`, value: `${rec.w}–${rec.l}` } : null,
+          group
+            ? {
+                es: group.name,
+                en: group.name.replace("Grupo", "Group"),
+                value: <Tx es={`${group.place}.º`} en={placeEn(group.place)} />,
+              }
+            : null,
+          homeRec.w + homeRec.l > 0 ? { es: `En casa${yr}`, en: `Home${yr}`, value: `${homeRec.w}–${homeRec.l}` } : null,
+        ]
+      : [
+          rec.w + rec.l > 0 ? { es: `Récord${yr}`, en: `Record${yr}`, value: `${rec.w}–${rec.l}` } : null,
+          homeRec.w + homeRec.l > 0 ? { es: `En casa${yr}`, en: `Home${yr}`, value: `${homeRec.w}–${homeRec.l}` } : null,
+          played ? { es: `Juegos${yr}`, en: `Games${yr}`, value: String(played) } : null,
+        ]) as (Figure | null)[]
+  ).filter((f): f is Figure => Boolean(f));
+
+  const social = [
+    { href: settings.social.instagram, label: "Instagram", Icon: InstagramIcon },
+    { href: settings.social.facebook, label: "Facebook", Icon: FacebookIcon },
+    { href: settings.social.x, label: "X", Icon: XIcon },
+    { href: settings.social.youtube, label: "YouTube", Icon: YoutubeIcon },
+  ].filter((s) => s.href);
 
   return (
     <>
@@ -48,8 +79,8 @@ export default async function CalendarioPage() {
         intro={
           past != null ? (
             <Tx
-              es={`La temporada ${past} terminó. Aquí quedan sus juegos, resultados y posiciones finales; el calendario de la próxima temporada se publica aquí en cuanto el BSN lo anuncie.`}
-              en={`The ${past} season is over. Its games, results and final standings stay here; next season's schedule is posted here as soon as the BSN announces it.`}
+              es={`Así terminó la temporada ${past}: cada resultado con su box score, la postemporada y las posiciones finales.`}
+              en={`How the ${past} season ended: every result with its box score, the playoffs and the final standings.`}
             />
           ) : (
             <Tx es="Cada juego, cada resultado, cada noche en el Auditorio Juan Pachín Vicéns." en="Every game, every result, every night at the Auditorio Juan Pachín Vicéns." />
@@ -70,6 +101,39 @@ export default async function CalendarioPage() {
           </dl>
         ) : null}
       </PageMasthead>
+
+      {past != null ? (
+        // Offseason: what's next comes first; last season's results follow as the recap.
+        <section aria-labelledby="next-season-title" className="cd-dark bg-ink text-bone">
+          <div className="container-x flex flex-col gap-6 py-10 lg:flex-row lg:items-center lg:justify-between lg:py-12">
+            <div className="max-w-2xl">
+              <p className="font-heritage text-xs tracking-[0.28em] text-gold uppercase sm:text-[0.8125rem]">
+                <Tx es={`Temporada ${past + 1}`} en={`${past + 1} season`} />
+              </p>
+              <h2 id="next-season-title" className="mt-2 font-wordmark text-[clamp(2rem,5vw,3.25rem)] leading-[0.95] text-ember uppercase">
+                <Tx es="El calendario viene pronto" en="The schedule is coming soon" />
+              </h2>
+            </div>
+            {social.length ? (
+              <ul className="flex shrink-0 gap-2">
+                {social.map(({ href, label, Icon }) => (
+                  <li key={label}>
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener"
+                      aria-label={label}
+                      className="grid size-12 place-items-center border border-bone/30 transition hover:border-crimson hover:bg-crimson"
+                    >
+                      <Icon className="size-5" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <div className="container-x py-14 lg:py-20">
         <ScheduleViews games={games} now={now} pastSeason={past} />

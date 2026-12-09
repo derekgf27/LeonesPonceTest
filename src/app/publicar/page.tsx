@@ -450,7 +450,7 @@ async function GamesSection({ sp }: { sp: Search }) {
               <p className="font-display text-2xl tabular-nums">
                 {played ? (
                   <>
-                    <span className={won ? "text-crimson" : undefined}>{won ? "G" : "P"}</span> {g.leonesScore}–{g.opponentScore}
+                    <span className={won ? "text-crimson" : undefined}>{won ? "W" : "L"}</span> {g.leonesScore}–{g.opponentScore}
                   </>
                 ) : (
                   <span className="font-sans text-sm text-ink/70">Sin marcador</span>
@@ -496,7 +496,7 @@ async function MediaSection() {
       <SectionTitle>Media</SectionTitle>
       <div className="grid gap-12 lg:grid-cols-2">
         <div>
-          <p className="mb-6 text-ink/80">Fotos y videos de YouTube para la sección “En imágenes” de la portada.</p>
+          <p className="mb-6 text-ink/80">Fotos y videos de YouTube para la sección “Fotos y videos” de la portada.</p>
           <MediaForm />
         </div>
         <div>

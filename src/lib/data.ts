@@ -10,6 +10,7 @@ import {
 } from "@/content/site";
 import { previewNow } from "@/lib/preview-clock";
 import { seasonState, type SeasonState } from "@/lib/offseason";
+import { mergeSeasonGames } from "@/lib/season-games";
 import { liveAcSportsPaths } from "@/lib/acsports";
 import { isSitePath, storeProductPath } from "@/lib/store";
 import {
@@ -19,6 +20,7 @@ import {
   getBsnRecentGames,
   getBsnRecord,
   getBsnRoster,
+  getBsnSchedule,
   getBsnTeam,
   getBsnTeamSeasonStats,
 } from "@/lib/bsn";
@@ -490,12 +492,23 @@ export async function getStaff(): Promise<Staff[]> {
   );
 }
 
+/**
+ * The latest season's games: BSN's schedule (playoffs, final scores, box scores) merged with the Panel's
+ * games (tickets, broadcast, recap, and games BSN hasn't published yet). Panel games only if BSN can't be reached.
+ */
 export async function getGames(): Promise<Game[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag("game");
+  cacheTag("game", "team", "bsn");
   if (!client) return seedGames;
-  return query<Game[]>(`*[_type == "game"] | order(date asc)${GAME}`);
+  // A wide window (last year to next year) so the cached list doesn't depend on the exact time; mergeSeasonGames picks the season.
+  const year = new Date().getUTCFullYear();
+  const [panel, teams, bsn] = await Promise.all([
+    query<Game[]>(`*[_type == "game"] | order(date asc)${GAME}`),
+    query<Team[]>(`*[_type == "team"]${TEAM}`),
+    getBsnSchedule(`${year - 1}-01-01`, `${year + 1}-12-31`),
+  ]);
+  return mergeSeasonGames(panel, bsn, teams);
 }
 
 export async function getStandings(): Promise<StandingsTable[]> {

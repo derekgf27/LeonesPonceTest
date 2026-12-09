@@ -605,3 +605,94 @@ export function parseBsnPlayerLines(json: unknown): BsnPlayerLine[] {
   });
   return lines.sort((a, b) => (b.ppg ?? -1) - (a.ppg ?? -1));
 }
+
+// ── Season schedule: BSN's GraphQL `matches` (the team page's Calendario tab) ──
+
+export type BsnScheduleGame = {
+  id: string;
+  /** Tip-off, ISO 8601. */
+  date: string;
+  final: boolean;
+  home: { code: string; nickname: string; score: number | null };
+  visitor: { code: string; nickname: string; score: number | null };
+  venue: string | null;
+  broadcast: string | null;
+  /** "Serie regular", "Cuartos de final · Juego 3", "Final de la Conferencia B · Juego 6"… */
+  phase: string;
+};
+
+type RawScheduleTeam = { code?: string; nickname?: string; score?: number | string | null } | null;
+type RawScheduleMatch = {
+  providerId?: string;
+  startAt?: string;
+  status?: string;
+  homeTeam?: RawScheduleTeam;
+  visitorTeam?: RawScheduleTeam;
+  venue?: { name?: string } | null;
+  broadcastPlatforms?: string[] | null;
+  isFinals?: boolean | null;
+  gameNumber?: number | null;
+  series?: { name?: string | null } | null;
+};
+
+/** BSN's series name in Spanish words ("4tos B2" → "Cuartos de final", "Final Conferencia B" → "Final de la Conferencia B"). */
+export function bsnPhase(isFinals: boolean | null | undefined, series: string | null | undefined, gameNumber: number | null | undefined): string {
+  if (!isFinals) return "Serie regular";
+  const s = (series ?? "").trim();
+  const round = /^4tos|cuartos/i.test(s)
+    ? "Cuartos de final"
+    : /semi/i.test(s)
+      ? "Semifinal"
+      : /^final\s+conferencia\s+(\S+)/i.test(s)
+        ? `Final de la Conferencia ${s.match(/^final\s+conferencia\s+(\S+)/i)![1].toUpperCase()}`
+        : /final/i.test(s)
+          ? "Serie final"
+          : "Postemporada";
+  return gameNumber ? `${round} · Juego ${gameNumber}` : round;
+}
+
+const PLATFORMS: Record<string, string> = { BSN_APP: "App del BSN", BSN_WEB: "bsnpr.com", YOUTUBE: "YouTube", TV: "TV" };
+
+/** BSN's platform codes as names ("BSN_APP, YOUTUBE" → "App del BSN, YouTube"). Unknown codes are title-cased. */
+export function bsnBroadcast(codes: string[] | null | undefined): string | null {
+  const names = (codes ?? [])
+    .filter(Boolean)
+    .map((c) => PLATFORMS[c] ?? c.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (x) => x.toUpperCase()));
+  return [...new Set(names)].join(", ") || null;
+}
+
+/** BSN sends scores as text ("89"); null when there's no score yet. */
+function scoreOf(v: number | string | null | undefined): number | null {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+}
+
+/** The Leones' games from a `matches` response, oldest first. Cancelled games and malformed rows are skipped. */
+export function parseBsnSchedule(json: unknown): BsnScheduleGame[] {
+  const matches = (json as { data?: { matches?: RawScheduleMatch[] | null } } | null)?.data?.matches;
+  if (!Array.isArray(matches)) return [];
+  const team = (t: RawScheduleTeam) =>
+    t?.code ? { code: t.code, nickname: t.nickname || t.code, score: scoreOf(t.score) } : null;
+  const games: BsnScheduleGame[] = [];
+  for (const m of matches) {
+    const id = bsnIdFrom(m.providerId ?? "");
+    const when = m.startAt ? new Date(m.startAt.replace(" ", "T")) : null;
+    const home = team(m.homeTeam ?? null);
+    const visitor = team(m.visitorTeam ?? null);
+    if (!id || !when || Number.isNaN(when.getTime()) || !home || !visitor) continue;
+    if (/cancel/i.test(m.status ?? "")) continue;
+    if (home.code !== LEONES_CODE && visitor.code !== LEONES_CODE) continue;
+    const final = m.status === "COMPLETE" && home.score != null && visitor.score != null;
+    games.push({
+      id,
+      date: when.toISOString(),
+      final,
+      home,
+      visitor,
+      venue: m.venue?.name || null,
+      broadcast: bsnBroadcast(m.broadcastPlatforms),
+      phase: bsnPhase(m.isFinals, m.series?.name, m.gameNumber),
+    });
+  }
+  return games.sort((a, b) => a.date.localeCompare(b.date));
+}
