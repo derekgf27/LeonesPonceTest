@@ -11,7 +11,7 @@ export function CiudadNews({ posts }: { posts: PostSummary[] }) {
   if (!featured) return null;
 
   return (
-    <section aria-labelledby="cd-news-title" className="container-x pt-4 pb-20 lg:pt-6 lg:pb-28">
+    <section aria-labelledby="cd-news-title" className="container-x pt-4 pb-14 sm:pb-20 lg:pt-6 lg:pb-28">
       {/* Masthead */}
       <header className="mb-10 text-center lg:mb-12">
         <div className="border-t-[3px] border-ink" />

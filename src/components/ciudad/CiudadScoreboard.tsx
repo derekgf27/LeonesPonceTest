@@ -52,7 +52,7 @@ export function CiudadScoreboard({
   return (
     <section
       aria-labelledby="cd-score-title"
-      className="border-y-[3px] border-ink bg-[var(--cd-paper-deep)] py-20 lg:py-28"
+      className="border-y-[3px] border-ink bg-[var(--cd-paper-deep)] py-14 sm:py-20 lg:py-28"
     >
       <div className="container-x">
         <CiudadHeading

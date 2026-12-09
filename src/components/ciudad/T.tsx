@@ -14,9 +14,21 @@ export function T({ k }: { k: CiudadKey }) {
 }
 
 /** Dictionary string with a single `{n}` placeholder. */
-export function TCount({ k, n }: { k: CiudadKey; n: number }) {
+export function TCount({ k, n, stack = false }: { k: CiudadKey; n: number; stack?: boolean }) {
   const { t } = useLocale();
-  return <>{t.ciudad[k].replace("{n}", String(n))}</>;
+  const text = t.ciudad[k].replace("{n}", String(n));
+  if (!stack || !text.includes(" · ")) return <>{text}</>;
+  // stack: on phones each " · " part gets its own line instead of wrapping mid-phrase.
+  return (
+    <>
+      {text.split(" · ").map((part, i) => (
+        <span key={i} className="block whitespace-nowrap sm:inline">
+          {i > 0 ? <span className="hidden sm:inline"> · </span> : null}
+          {part}
+        </span>
+      ))}
+    </>
+  );
 }
 
 /** Inline bilingual copy for one-off page text: Spanish on the server, swaps with the ES | EN toggle. */

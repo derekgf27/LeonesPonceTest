@@ -33,7 +33,7 @@ Set every value **before** building. `NEXT_PUBLIC_*` values and some page settin
 1. **CORS (needed for /studio):** sanity.io/manage → API → CORS origins → Add `https://leonesponcebsn.com` with **Allow credentials** checked.
 2. **Webhook (pages update as soon as staff publish):** API → Webhooks → Create:
    - URL: `https://leonesponcebsn.com/api/revalidate`
-   - Dataset: `production`. Trigger on: Create, Update, Delete. Filter: leave empty.
+   - Dataset: `production`. Trigger on: Create, Update, Delete. Filter: `!(_id in path("panel.**"))` (skips the Panel's private accounts, log and requests, which don't appear on public pages).
    - Projection: `{_type, slug}`. HTTP method: POST.
    - Secret: the `SANITY_REVALIDATE_SECRET` value from `.env.production.server`.
 

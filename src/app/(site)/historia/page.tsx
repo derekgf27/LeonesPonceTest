@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { CiudadHistory, LegacyStats } from "@/components/ciudad/CiudadHistory";
 import { CiudadShop } from "@/components/ciudad/CiudadShop";
+import { FranchiseLeaders, RunnerUpFinals } from "@/components/ciudad/FranchiseRecords";
 import { CiudadHeading, DuoImage } from "@/components/ciudad/parts";
 import { CAMPEONATO_XII_PHOTO } from "@/content/championships";
 import { legacyStats } from "@/content/site";
+import { runnerUpFinals } from "@/content/franchise-records";
 import { getHistory, getProducts } from "@/lib/data";
 import { cleanLegacyHtml } from "@/lib/html";
 import { Tx } from "@/components/ciudad/T";
@@ -19,7 +21,13 @@ export const metadata: Metadata = {
 export default async function HistoriaPage() {
   const [history, products] = await Promise.all([getHistory(), getProducts()]);
   const titles = history.championships.length;
-  const stats = legacyStats.map((s) => (s.label.startsWith("Campeonatos") ? { ...s, value: titles } : s));
+  const stats = legacyStats.map((s) =>
+    s.label.startsWith("Campeonatos")
+      ? { ...s, value: titles }
+      : s.label.startsWith("Finales")
+        ? { ...s, value: titles + runnerUpFinals.length }
+        : s,
+  );
 
   return (
     <>
@@ -62,6 +70,10 @@ export default async function HistoriaPage() {
 
       <CiudadHistory championships={history.championships} stats={[]} details link={false} />
 
+      <RunnerUpFinals titles={titles} />
+
+      <FranchiseLeaders />
+
       {history.eras.length === 0 && (
         <div className="container-x pb-16">
           <LegacyStats stats={stats} ruled={false} />
@@ -69,7 +81,7 @@ export default async function HistoriaPage() {
       )}
 
       {history.eras.length > 0 && (
-        <section aria-labelledby="eras-title" className="bg-[var(--cd-paper-deep)] py-20 lg:py-28">
+        <section aria-labelledby="eras-title" className="bg-[var(--cd-paper-deep)] py-14 sm:py-20 lg:py-28">
           <div className="container-x">
             <CiudadHeading rule={false} id="eras-title" kicker={<Tx es="Crónica" en="Chronicle" />} title={<Tx es="Las eras de la melena" en="The eras of the mane" />} />
             <ol className="flex flex-col gap-14 lg:gap-16">

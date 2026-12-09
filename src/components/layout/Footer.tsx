@@ -11,7 +11,7 @@ const LINKS = [
   {
     title: <Tx es="El equipo" en="The team" />,
     items: [
-      { href: "/equipo", label: <Tx es="Roster 2026" en="2026 roster" /> },
+      { href: "/equipo", label: <Tx es="Roster 2027" en="2027 roster" /> },
       { href: "/calendario", label: <Tx es="Calendario y resultados" en="Schedule & results" /> },
       { href: "/historia", label: <Tx es="Historia y campeonatos" en="History & championships" /> },
     ],
@@ -95,10 +95,10 @@ export function Footer({ settings, year }: { settings: SiteSettings; year: numbe
           {LINKS.map((group) => (
             <div key={group.items[0]?.href}>
               <h2 className="mb-4 border-b border-bone/20 pb-2 font-heritage text-xs tracking-[0.24em] text-gold uppercase sm:text-[0.8125rem]">{group.title}</h2>
-              <ul className="space-y-3">
+              <ul>
                 {group.items.map((item) => (
                   <li key={item.href}>
-                    <Link href={item.href} className="inline-flex min-h-8 items-center text-base text-bone/90 transition hover:text-white hover:underline hover:decoration-crimson hover:decoration-2 hover:underline-offset-4">
+                    <Link href={item.href} className="inline-flex min-h-11 items-center text-base text-bone/90 transition hover:text-white hover:underline hover:decoration-crimson hover:decoration-2 hover:underline-offset-4">
                       {item.label}
                     </Link>
                   </li>
@@ -129,11 +129,12 @@ export function Footer({ settings, year }: { settings: SiteSettings; year: numbe
 
       <div className="border-t border-bone/20">
         <div className="container-x flex flex-col items-center justify-between gap-4 py-6 text-sm text-bone/75 sm:flex-row">
-          <p className="flex flex-wrap items-center justify-center gap-x-3">
-            <span>
+          {/* Phones: the copyright on its own line and the links spaced out below it; the dots only show on one row. */}
+          <p className="flex flex-wrap items-center justify-center gap-x-5 text-center sm:gap-x-3">
+            <span className="w-full py-2 sm:w-auto sm:py-0">
               © {year} Leones de Ponce. <Tx es="Todos los derechos reservados." en="All rights reserved." />
             </span>
-            <span aria-hidden className="text-bone/40">
+            <span aria-hidden className="hidden text-bone/40 sm:inline">
               ·
             </span>
             <Link
@@ -142,7 +143,7 @@ export function Footer({ settings, year }: { settings: SiteSettings; year: numbe
             >
               <Tx es="Privacidad" en="Privacy" />
             </Link>
-            <span aria-hidden className="text-bone/40">
+            <span aria-hidden className="hidden text-bone/40 sm:inline">
               ·
             </span>
             <Link

@@ -35,6 +35,17 @@ export function CiudadHeading({
   rule?: boolean;
 }) {
   const onCrimson = tone === "crimson";
+  // Beside the kicker on wider screens; under the title on phones, so the kicker keeps its line.
+  const link =
+    href && linkLabel ? (
+      <Link
+        href={href}
+        className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-bold tracking-[0.12em] uppercase underline-offset-4 hover:underline"
+      >
+        {linkLabel}
+        <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
+      </Link>
+    ) : null;
   return (
     <header className={size === "lg" ? "mb-10 lg:mb-14" : "mb-8 lg:mb-10"}>
       <div
@@ -46,17 +57,7 @@ export function CiudadHeading({
         <p className="font-heritage text-xs tracking-[0.28em] uppercase sm:text-[0.8125rem]">
           {kicker}
         </p>
-        {href && linkLabel ? (
-          <Link
-            href={href}
-            className={clsx(
-              "group inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-bold tracking-[0.12em] uppercase underline-offset-4 hover:underline",
-            )}
-          >
-            {linkLabel}
-            <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
-          </Link>
-        ) : null}
+        {link ? <span className="hidden sm:contents">{link}</span> : null}
       </div>
       <div
         className={clsx(
@@ -76,6 +77,7 @@ export function CiudadHeading({
         </Tag>
         {aside}
       </div>
+      {link ? <div className="mt-2 sm:hidden">{link}</div> : null}
     </header>
   );
 }

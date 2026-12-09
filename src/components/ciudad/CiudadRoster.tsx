@@ -103,6 +103,53 @@ function Spotlight({ player }: { player: RosterPlayer }) {
   );
 }
 
+/** Small screens: the tapped player's photo, averages and profile link, opened right under their row. */
+function RowPreview({ id, player }: { id: string; player: RosterPlayer }) {
+  const bsn = isBsnPhoto(player.photo);
+  return (
+    <div id={id} className="cd-fade-in flex gap-4 bg-bone/10 px-3 pt-1 pb-4 lg:hidden">
+      <div className="relative size-24 shrink-0 overflow-hidden bg-crimson">
+        {player.photo ? (
+          <Image
+            src={player.photo}
+            alt=""
+            fill
+            sizes="96px"
+            quality={75}
+            className={bsn ? "object-contain object-bottom pt-[8%]" : "object-cover object-top"}
+          />
+        ) : (
+          <ClawFill className="absolute inset-[18%] size-[64%] opacity-25" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        {player.stats ? (
+          <dl className="grid grid-cols-3 gap-2">
+            {STATS.map((s) => (
+              <div key={s.key}>
+                <dt className={clsx(LABEL, "text-bone/80")}>
+                  <abbr title={s.title.es} className="no-underline">
+                    <Tx es={s.es} en={s.en} />
+                  </abbr>
+                </dt>
+                <dd className="mt-1 font-display text-2xl leading-none tabular-nums">{fmt(player.stats?.[s.key])}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <Link
+          href={`/equipo/${player.slug}`}
+          className="group mt-3 inline-flex min-h-11 items-center gap-2 bg-crimson px-4 text-xs font-bold tracking-[0.14em] text-white uppercase"
+        >
+          <Tx es="Ver perfil" en="View profile" />
+          <span className="sr-only">: {player.name}</span>
+          <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Home roster board on ink: a spotlight player on the left, the whole roster as a sheet on the right.
  * Each row links to the player's profile; hovering or focusing a row previews that player in the spotlight (starts on the top scorer).
@@ -122,6 +169,8 @@ export function CiudadRoster({
   const { t } = useLocale();
   const top = players.reduce<RosterPlayer | null>((a, p) => ((p.stats?.ppg ?? -1) > (a?.stats?.ppg ?? -1) ? p : a), null);
   const [slug, setSlug] = useState(top?.slug ?? players[0]?.slug);
+  /** The row whose preview is open on small screens (one at a time). */
+  const [open, setOpen] = useState<string | null>(null);
   if (!players.length) return null;
   const selected = players.find((p) => p.slug === slug) ?? players[0];
   const hasPos = players.some((p) => p.position);
@@ -130,7 +179,7 @@ export function CiudadRoster({
   const canHover = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
   return (
-    <section aria-labelledby="cd-roster-title" className="cd-dark relative overflow-hidden bg-ink py-20 text-bone lg:py-28">
+    <section aria-labelledby="cd-roster-title" className="cd-dark relative overflow-hidden bg-ink py-14 sm:py-20 text-bone lg:py-28">
       <div className="container-x">
         <CiudadHeading
           size="lg"
@@ -149,7 +198,10 @@ export function CiudadRoster({
 
           <div className="lg:col-span-7">
             <p id="cd-roster-hint" className="sr-only">
-              <Tx es="Cada nombre abre el perfil del jugador." en="Each name opens the player's profile." />
+              <Tx
+                es="Cada nombre abre el perfil del jugador, o en pantallas pequeñas, una vista previa con enlace al perfil."
+                en="Each name opens the player's profile, or on small screens, a preview with a link to the profile."
+              />
             </p>
             <div className={clsx(LABEL, cols, "grid gap-3 border-b-[3px] border-bone pb-2 text-bone/80")} aria-hidden>
               <span className="pl-3">#</span>
@@ -168,30 +220,59 @@ export function CiudadRoster({
             <ul aria-label={t.ciudad.rosterRegion} aria-describedby="cd-roster-hint">
               {players.map((p) => {
                 const on = p.slug === selected.slug;
+                const expanded = open === p.slug;
+                const cells = (
+                  <>
+                    <span className={clsx("pl-3 font-display text-2xl leading-none tabular-nums", on ? "text-white" : "text-bone/80")}>
+                      {p.number ?? ""}
+                    </span>
+                    <span className="min-w-0 truncate font-semibold underline-offset-4 group-hover:underline group-focus-visible:underline">{p.name}</span>
+                    {hasPos ? <span className="hidden text-sm text-bone/75 sm:block">{p.position ?? ""}</span> : null}
+                    <span className="col-start-[-2] pr-3 text-right font-semibold tabular-nums">
+                      <span className="sr-only">
+                        <Tx es="Puntos por juego: " en="Points per game: " />
+                      </span>
+                      {fmt(p.stats?.ppg)}
+                    </span>
+                  </>
+                );
+                const rowClass = (active: boolean) =>
+                  clsx(
+                    cols,
+                    "group min-h-11 w-full items-center gap-3 py-1.5 text-left transition-colors",
+                    active ? "bg-bone/10 shadow-[inset_4px_0_0_var(--color-crimson)]" : "hover:bg-bone/5",
+                  );
                 return (
                   <li key={p.slug} className="border-b border-bone/20">
+                    {/* Wide screens: the spotlight sits beside the list. Hover (or a first tap on touch screens) previews; a click opens the profile. */}
                     <Link
                       href={`/equipo/${p.slug}`}
                       onMouseEnter={() => canHover() && setSlug(p.slug)}
                       onFocus={() => setSlug(p.slug)}
-                      className={clsx(
-                        cols,
-                        "group grid min-h-11 w-full items-center gap-3 py-1.5 text-left transition-colors",
-                        on ? "bg-bone/10 shadow-[inset_4px_0_0_var(--color-crimson)]" : "hover:bg-bone/5",
-                      )}
+                      onClick={(e) => {
+                        if (!canHover() && !on) {
+                          e.preventDefault();
+                          setSlug(p.slug);
+                        }
+                      }}
+                      className={clsx(rowClass(on), "hidden lg:grid")}
                     >
-                      <span className={clsx("pl-3 font-display text-2xl leading-none tabular-nums", on ? "text-white" : "text-bone/80")}>
-                        {p.number ?? ""}
-                      </span>
-                      <span className="min-w-0 truncate font-semibold underline-offset-4 group-hover:underline group-focus-visible:underline">{p.name}</span>
-                      {hasPos ? <span className="hidden text-sm text-bone/75 sm:block">{p.position ?? ""}</span> : null}
-                      <span className="col-start-[-2] pr-3 text-right font-semibold tabular-nums">
-                        <span className="sr-only">
-                          <Tx es="Puntos por juego: " en="Points per game: " />
-                        </span>
-                        {fmt(p.stats?.ppg)}
-                      </span>
+                      {cells}
                     </Link>
+                    {/* Phones and tablets: the spotlight is above, out of view, so a tap opens a preview right under the row. */}
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={`cd-roster-pv-${p.slug}`}
+                      onClick={() => {
+                        setOpen(expanded ? null : p.slug);
+                        setSlug(p.slug);
+                      }}
+                      className={clsx(rowClass(expanded), "grid lg:hidden")}
+                    >
+                      {cells}
+                    </button>
+                    {expanded ? <RowPreview id={`cd-roster-pv-${p.slug}`} player={p} /> : null}
                   </li>
                 );
               })}

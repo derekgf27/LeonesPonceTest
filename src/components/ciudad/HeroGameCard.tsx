@@ -158,45 +158,49 @@ function LastGamePanel({ game }: { game: LastGame }) {
 
 /** Offseason box: "The Ponce Leones Store" logo and a button to the store; while it's closed (storeHref null), "Opening soon" leads to the store's coming-soon page. */
 function StorePanel({ storeHref }: { storeHref: string | null }) {
+  // Phones: one compact strip (small logo beside the label and button) so the skyline still fits on the first screen.
+  // Wide screens: label, big logo, button, stacked.
   return (
-    <>
-      <div className="border-b border-ink/30 py-2.5">
-        <h2 id="cd-game-label" className={LABEL}>
-          <Tx es="Tienda oficial" en="Official store" />
-        </h2>
-      </div>
-      <div className="flex justify-center border-b border-ink/30 py-5">
+    <div className="flex items-center gap-4 py-3 lg:flex-col lg:items-stretch lg:gap-0 lg:py-0">
+      <div className="shrink-0 lg:flex lg:justify-center lg:border-b lg:border-ink/30 lg:py-5">
         <Image
           src="/brand/logo-leones-store-vertical.png"
           alt="The Ponce Leones Store"
           width={715}
           height={1024}
           quality={90}
-          sizes="(min-width: 1024px) 200px, 180px"
-          className="h-auto w-[11.25rem] lg:w-[12.5rem]"
+          sizes="(min-width: 1024px) 200px, 64px"
+          className="h-auto w-16 lg:w-[12.5rem]"
         />
       </div>
-      <div className="py-3">
-        {storeHref ? (
-          <Link
-            href={storeHref}
-            className="group inline-flex min-h-11 w-full items-center justify-center gap-2 bg-ink px-5 text-sm font-bold tracking-[0.14em] text-bone uppercase shadow-[4px_4px_0_var(--color-crimson)] transition hover:-translate-y-0.5"
-          >
-            <BagIcon className="size-4" />
-            <Tx es="Ir a la tienda" en="Go to the store" />
-            <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
-          </Link>
-        ) : (
-          <Link
-            href={shopPath("hero-pronto")}
-            className="group inline-flex min-h-11 w-full items-center justify-center gap-2 bg-crimson px-5 text-sm font-bold tracking-[0.14em] text-white uppercase shadow-[4px_4px_0_var(--color-ink)] transition hover:-translate-y-0.5"
-          >
-            <Tx es="Abre pronto" en="Opening soon" />
-            <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
-          </Link>
-        )}
+      <div className="min-w-0 flex-1 lg:contents">
+        <div className="pb-2 lg:order-first lg:border-b lg:border-ink/30 lg:py-2.5">
+          <h2 id="cd-game-label" className={LABEL}>
+            <Tx es="Tienda oficial" en="Official store" />
+          </h2>
+        </div>
+        <div className="lg:py-3">
+          {storeHref ? (
+            <Link
+              href={storeHref}
+              className="group inline-flex min-h-11 w-full items-center justify-center gap-2 bg-ink px-5 text-sm font-bold tracking-[0.14em] text-bone uppercase shadow-[4px_4px_0_var(--color-crimson)] transition hover:-translate-y-0.5"
+            >
+              <BagIcon className="size-4" />
+              <Tx es="Ir a la tienda" en="Go to the store" />
+              <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
+            </Link>
+          ) : (
+            <Link
+              href={shopPath("hero-pronto")}
+              className="group inline-flex min-h-11 w-full items-center justify-center gap-2 bg-crimson px-5 text-sm font-bold tracking-[0.14em] text-white uppercase shadow-[4px_4px_0_var(--color-ink)] transition hover:-translate-y-0.5"
+            >
+              <Tx es="Abre pronto" en="Opening soon" />
+              <ArrowIcon className="size-4 transition group-hover:translate-x-1" />
+            </Link>
+          )}
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 

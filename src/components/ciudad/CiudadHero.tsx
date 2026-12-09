@@ -31,18 +31,19 @@ export function CiudadHero({
       aria-labelledby="cd-hero-title"
       className="relative flex min-h-[calc(100svh-4rem-3px-var(--announce-h)-var(--ribbon-h)-env(safe-area-inset-bottom))] flex-col overflow-x-clip lg:min-h-[calc(100svh-6rem-3px-var(--announce-h)-var(--ribbon-h)-env(safe-area-inset-bottom))]"
     >
-      <div className="container-x relative z-10 grid flex-1 content-center gap-y-12 py-8 lg:grid-cols-12 lg:gap-x-12 lg:py-8">
-        <div className="flex flex-col justify-center lg:col-span-8">
-          <p className="mb-6 max-w-xl font-heritage text-xs leading-relaxed tracking-[0.26em] uppercase sm:text-sm">
-            <TCount k="heroTitles" n={titles} />
+      <div className="container-x relative z-10 flex flex-1 flex-col gap-y-8 py-8 lg:grid lg:content-center lg:gap-y-12 lg:grid-cols-12 lg:gap-x-12 lg:py-8">
+        {/* Phones: the name fills the free space (centred in it) and the store sits low, just above the skyline. */}
+        <div className="flex flex-1 flex-col justify-center lg:col-span-8 lg:flex-none">
+          <p className="mb-6 max-w-xl font-heritage text-[clamp(0.8125rem,3.9vw,1.0625rem)] leading-relaxed font-bold tracking-[0.18em] uppercase sm:text-base sm:tracking-[0.24em] lg:text-sm lg:font-normal lg:tracking-[0.26em]">
+            <TCount k="heroTitles" n={titles} stack />
           </p>
 
           <h1
             id="cd-hero-title"
-            className="font-wordmark text-[clamp(4rem,15vw,9rem)] leading-[0.8] tracking-[-0.04em] uppercase"
+            className="font-wordmark text-[clamp(4rem,21vw,9rem)] leading-[0.8] lg:text-[clamp(4rem,15vw,9rem)] tracking-[-0.04em] uppercase"
           >
             <span className="cd-rise">
-              <span>Leones</span>
+              <span className="text-crimson">Leones</span>
             </span>
             <span className="cd-rise">
               <span

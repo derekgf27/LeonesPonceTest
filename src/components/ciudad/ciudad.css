@@ -34,6 +34,11 @@
 :root:has([data-ciudad-ribbon]) body {
   padding-bottom: calc(var(--ribbon-h) + env(safe-area-inset-bottom));
 }
+/* Ribbon slid away while scrolling down on phones (layout keeps --ribbon-h so nothing jumps;
+   only floating buttons drop back to the bottom edge). */
+:root:has([data-ciudad-ribbon][data-scroll-hidden]) {
+  --ribbon-float: 0px;
+}
 
 /* The home hero already ends on the skyline; don't repeat it above the footer there. */
 :root:has([data-home]) [data-footer-skyline] {

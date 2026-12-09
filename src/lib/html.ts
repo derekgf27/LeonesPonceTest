@@ -53,3 +53,38 @@ const PRODUCT: sanitizeHtml.IOptions = {
 export function cleanProductHtml(html: string): string {
   return sanitizeHtml(html, PRODUCT);
 }
+
+/** Letters and digits only, lowercased: for comparing text that differs only in spacing, punctuation or entities. */
+function squash(text: string): string {
+  return text
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+/** First paragraph's plain text, from Portable Text blocks or stored HTML. */
+export function firstParagraphText(body: readonly object[] | null | undefined, html: string | null | undefined): string {
+  type Block = { _type?: string; children?: { text?: string }[] };
+  const block = (body as readonly Block[] | null | undefined)?.find(
+    (b) => b._type === "block" && b.children?.some((c) => c.text?.trim()),
+  );
+  if (block) return block.children!.map((c) => c.text ?? "").join("");
+  if (!html) return "";
+  for (const m of html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)) {
+    const text = m[1].replace(/<[^>]+>/g, "").trim();
+    if (text) return text;
+  }
+  return "";
+}
+
+/**
+ * True when an article's excerpt just repeats the start of its first paragraph (the usual case
+ * for imported posts), so the lede box would say the same thing twice.
+ */
+export function excerptRepeatsBody(excerpt: string, firstParagraph: string): boolean {
+  const a = squash(excerpt.replace(/(\.\.\.|…|\[…\]|\[\.\.\.\])\s*$/, ""));
+  const b = squash(firstParagraph);
+  if (a.length < 20 || !b) return false;
+  return b.startsWith(a.slice(0, Math.min(a.length, 120))) || a.startsWith(b);
+}

@@ -45,7 +45,7 @@ export function CiudadHistory({
   return (
     <section
       aria-labelledby="cd-history-title"
-      className={details ? "relative overflow-hidden pt-6 pb-20 lg:pt-8 lg:pb-28" : "relative overflow-hidden py-20 lg:py-28"}
+      className={details ? "relative overflow-hidden pt-6 pb-14 sm:pb-20 lg:pt-8 lg:pb-28" : "relative overflow-hidden py-14 sm:py-20 lg:py-28"}
     >
       <div className="container-x">
         <CiudadHeading

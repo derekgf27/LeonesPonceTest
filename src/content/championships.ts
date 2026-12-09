@@ -6,7 +6,8 @@
  * - Opponent and series result are PRELIMINARY until the club confirms them
  *   (`verified: false` shows an "en revisión con el club" note on the site).
  * - Only list a Finals MVP or coach once verified. Never invent either.
- * - Coaches for 1952 and 1954 come from the club document "Rosters Campeonatos.doc".
+ * - Coaches for 1952 and 1954 come from the club document "Rosters Campeonatos.doc"; the rest from the
+ *   club's championships list (Dec 2026). 1954 is Joe Thornton (confirmed by the club).
  */
 
 export type ChampionshipPhoto = {
@@ -40,16 +41,16 @@ export type ChampionshipRecord = {
 export const championshipRecords: ChampionshipRecord[] = [
   { year: 1952, opponent: "Cangrejeros de Santurce", seriesResult: null, verified: false, finalsMvp: null, coach: "Tex Winter" },
   { year: 1954, opponent: "Atléticos de San Germán", seriesResult: "3–1", verified: false, finalsMvp: null, coach: "Joe Thornton" },
-  { year: 1960, opponent: "Cardenales de Río Piedras", seriesResult: "4–0", verified: false, finalsMvp: null, coach: null },
-  { year: 1961, opponent: "Capitanes de Arecibo", seriesResult: "4–3", verified: false, finalsMvp: null, coach: null },
-  { year: 1964, opponent: "Cangrejeros de Santurce", seriesResult: "4–1", verified: false, finalsMvp: null, coach: null },
-  { year: 1965, opponent: "Atléticos de San Germán", seriesResult: "4–1", verified: false, finalsMvp: null, coach: null },
-  { year: 1966, opponent: "Capitanes de Arecibo", seriesResult: "4–3", verified: false, finalsMvp: null, coach: null },
-  { year: 1990, opponent: "Mets de Guaynabo", seriesResult: "4–1", verified: false, finalsMvp: null, coach: null },
-  { year: 1992, opponent: "Capitanes de Arecibo", seriesResult: "4–2", verified: false, finalsMvp: null, coach: null },
-  { year: 1993, opponent: "Mets de Guaynabo", seriesResult: "4–1", verified: false, finalsMvp: null, coach: null },
-  { year: 2002, opponent: "Vaqueros de Bayamón", seriesResult: "4–3", verified: false, finalsMvp: null, coach: null },
-  { year: 2004, opponent: "Maratonistas de Coamo", seriesResult: "4–3", verified: false, finalsMvp: null, coach: null },
-  { year: 2014, opponent: "Capitanes de Arecibo", seriesResult: "4–2", verified: false, finalsMvp: "Mike Harris", coach: null },
-  { year: 2015, opponent: "Capitanes de Arecibo", seriesResult: "4–2", verified: false, finalsMvp: "Mike Harris", coach: null },
+  { year: 1960, opponent: "Cardenales de Río Piedras", seriesResult: "4–0", verified: false, finalsMvp: null, coach: "Howard Shamon" },
+  { year: 1961, opponent: "Capitanes de Arecibo", seriesResult: "4–3", verified: false, finalsMvp: null, coach: "Jack McKenney" },
+  { year: 1964, opponent: "Cangrejeros de Santurce", seriesResult: "4–1", verified: false, finalsMvp: null, coach: "Red Holzman" },
+  { year: 1965, opponent: "Atléticos de San Germán", seriesResult: "4–1", verified: false, finalsMvp: null, coach: "Red Holzman" },
+  { year: 1966, opponent: "Capitanes de Arecibo", seriesResult: "4–3", verified: false, finalsMvp: null, coach: "Red Holzman" },
+  { year: 1990, opponent: "Mets de Guaynabo", seriesResult: "4–1", verified: false, finalsMvp: null, coach: "Miguel Mercado" },
+  { year: 1992, opponent: "Capitanes de Arecibo", seriesResult: "4–2", verified: false, finalsMvp: null, coach: "Julio Toro" },
+  { year: 1993, opponent: "Mets de Guaynabo", seriesResult: "4–1", verified: false, finalsMvp: null, coach: "Julio Toro" },
+  { year: 2002, opponent: "Vaqueros de Bayamón", seriesResult: "4–3", verified: false, finalsMvp: null, coach: "Carlos Mario Rivera" },
+  { year: 2004, opponent: "Maratonistas de Coamo", seriesResult: "4–3", verified: false, finalsMvp: null, coach: "Manolo Cintrón" },
+  { year: 2014, opponent: "Capitanes de Arecibo", seriesResult: "4–2", verified: false, finalsMvp: "Mike Harris", coach: "Nelson Colón" },
+  { year: 2015, opponent: "Capitanes de Arecibo", seriesResult: "4–2", verified: false, finalsMvp: "Mike Harris", coach: "Nelson Colón" },
 ];

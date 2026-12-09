@@ -9,7 +9,7 @@ import { CiudadHeading, DuoImage } from "@/components/ciudad/parts";
 import { CategoryLabel, LocalDate, Tx } from "@/components/ciudad/T";
 import { RichText } from "@/components/ui/RichText";
 import { getPlayers, getPost, getPosts, getProducts } from "@/lib/data";
-import { cleanLegacyHtml } from "@/lib/html";
+import { cleanLegacyHtml, excerptRepeatsBody, firstParagraphText } from "@/lib/html";
 import { SHARE_IMAGE } from "@/lib/share-image";
 import { formatPrice, shopPath } from "@/lib/store";
 import { articleJsonLd, JsonLd } from "@/lib/structured-data";
@@ -94,7 +94,8 @@ async function ArticleContent({ params }: { params: PageProps<"/noticias/[slug]"
           <h1 className="mt-8 max-w-6xl font-wordmark text-[clamp(2.6rem,7vw,6rem)] leading-[0.92] tracking-[-0.02em] text-balance">
             {post.title}
           </h1>
-          {post.excerpt ? (
+          {/* The lede box, unless the excerpt is just the opening of the first paragraph. */}
+          {post.excerpt && !excerptRepeatsBody(post.excerpt, firstParagraphText(post.body, post.html) || post.excerpt) ? (
             <p className="mt-6 max-w-3xl border-l-[6px] border-crimson pl-5 text-xl leading-snug text-ink/85 sm:text-2xl">
               {post.excerpt}
             </p>
@@ -175,7 +176,7 @@ async function ArticleContent({ params }: { params: PageProps<"/noticias/[slug]"
       <CiudadShop products={products} source="articulo-strip" id="article-shop-title" />
 
       {more.length > 0 && (
-        <section aria-labelledby="more-title" className="container-x py-20">
+        <section aria-labelledby="more-title" className="container-x py-14 sm:py-20">
           <CiudadHeading
             id="more-title"
             kicker={<Tx es="Sala de prensa" en="Newsroom" />}

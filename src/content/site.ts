@@ -59,7 +59,8 @@ export const championships = [1952, 1954, 1960, 1961, 1964, 1965, 1966, 1990, 19
 
 export const legacyStats = [
   { value: 14, label: "Campeonatos BSN", labelEn: "BSN championships" },
-  { value: 25, label: "Finales disputadas", labelEn: "Finals played" },
+  // 14 titles + 12 runner-up finishes (BSN archive, see franchise-records.ts). /historia computes it from the data.
+  { value: 26, label: "Finales disputadas", labelEn: "Finals played" },
   { value: 1946, label: "Año de fundación", labelEn: "Year founded", plain: true },
   { value: 1000, label: "Victorias en la historia", labelEn: "All-time wins", suffix: "+" },
 ];

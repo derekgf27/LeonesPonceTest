@@ -143,6 +143,11 @@ export function Header({
             className="h-11 w-auto object-contain lg:h-16"
             preload
           />
+          {/* Phones and tablets: the name beside the lion (wide screens show the nav here instead). */}
+          <span aria-hidden className="flex flex-col leading-none lg:hidden">
+            <span className="font-wordmark text-[1.375rem] tracking-[-0.01em] uppercase">Leones</span>
+            <span className="mt-0.5 font-heritage text-[0.6875rem] tracking-[0.3em] text-gold uppercase">de Ponce</span>
+          </span>
         </Link>
 
         <nav
@@ -180,7 +185,7 @@ export function Header({
               itemClassName="grid size-12 place-items-center text-bone/85 transition hover:text-gold [&_svg]:size-[1.375rem]"
             />
           ) : null}
-          <LanguageToggle className="hidden lg:inline-flex lg:[&_button]:min-h-12 lg:[&_button]:px-3 lg:[&_button]:text-base" />
+          <LanguageToggle className="lg:[&_button]:min-h-12 lg:[&_button]:px-3 lg:[&_button]:text-base" />
           <button
             type="button"
             className="-mr-1 grid size-11 place-items-center rounded-full lg:hidden"
@@ -197,14 +202,11 @@ export function Header({
       {open ? (
         <div
           id="mobile-nav"
-          className="fixed inset-x-0 top-16 bottom-0 overflow-y-auto bg-ink px-5 pt-6 pb-24 lg:hidden"
+          className="fixed inset-x-0 top-16 bottom-0 overflow-y-auto bg-ink px-5 pt-4 pb-24 lg:hidden"
           onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) setOpen(false);
           }}
         >
-          <div className="mb-6">
-            <LanguageToggle />
-          </div>
           <ul className="space-y-1">
             {[
               { href: "/", label: t.nav.home },

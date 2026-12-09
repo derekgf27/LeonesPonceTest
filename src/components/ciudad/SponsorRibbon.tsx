@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import {
   Suspense,
   useEffect,
+  useState,
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
@@ -67,6 +68,41 @@ function ReopenOnNavigate() {
   return null;
 }
 
+/**
+ * Phones only: slide the ribbon away while the reader scrolls down and bring it back when they
+ * scroll up (or reach the top or the end of the page), so it doesn't sit over the content.
+ */
+function useHideOnScroll() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 47.99rem)");
+    let lastY = window.scrollY;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const dy = y - lastY;
+      const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 4;
+      if (!phone.matches || y < 120 || atEnd) setHidden(false);
+      else if (dy > 8) setHidden(true);
+      else if (dy < -8) setHidden(false);
+      else return; // small jitter: keep the last direction
+      lastY = y;
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    phone.addEventListener("change", update);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      phone.removeEventListener("change", update);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+  return hidden;
+}
+
 function Chip({ sponsor, hidden }: { sponsor: Sponsor; hidden?: boolean }) {
   return (
     <Link
@@ -103,6 +139,7 @@ function Chip({ sponsor, hidden }: { sponsor: Sponsor; hidden?: boolean }) {
 export function SponsorRibbon({ sponsors }: { sponsors: Sponsor[] }) {
   const { t } = useLocale();
   const [collapsed, setCollapsed] = useRibbonCollapsed();
+  const scrollHidden = useHideOnScroll();
   if (!sponsors.length) return null;
   const reopen = (
     <Suspense fallback={null}>
@@ -145,8 +182,13 @@ export function SponsorRibbon({ sponsors }: { sponsors: Sponsor[] }) {
       {reopen}
       <aside
         data-ciudad-ribbon
+        data-scroll-hidden={scrollHidden || undefined}
         aria-label={t.ciudad.ribbonRegion}
-        className="cd-dark fixed inset-x-0 bottom-0 z-[45] border-t-[3px] border-crimson bg-ink text-bone pb-[env(safe-area-inset-bottom)]"
+        className={clsx(
+          "cd-dark fixed inset-x-0 bottom-0 z-[45] border-t-[3px] border-crimson bg-ink text-bone pb-[env(safe-area-inset-bottom)] motion-safe:transition-transform motion-safe:duration-300",
+          // Slid away, but focusing a control inside brings it back.
+          scrollHidden && "translate-y-full focus-within:translate-y-0",
+        )}
       >
         <div className="mx-auto flex h-20 max-w-[100rem] sm:h-24 items-center gap-3 px-3 sm:gap-4 sm:px-5">
           <p className="hidden shrink-0 font-heritage text-xs leading-tight tracking-[0.2em] text-gold uppercase sm:block lg:text-[0.8125rem]">

@@ -28,7 +28,7 @@ export function CiudadShop({
   const ordered = [...products.filter((p) => p.spotlight), ...products.filter((p) => !p.spotlight)].slice(0, 4);
 
   return (
-    <section aria-labelledby={id} className="cd-crimson relative bg-crimson py-20 text-white lg:py-28">
+    <section aria-labelledby={id} className="cd-crimson relative bg-crimson py-14 sm:py-20 text-white lg:py-28">
       <div className="container-x">
         <CiudadHeading
           size={headingSize}

@@ -32,7 +32,7 @@ export function PageMasthead({
             className={
               image
                 ? "cd-rise font-wordmark text-[clamp(3rem,13vw,6rem)] leading-[0.82] tracking-[-0.03em] break-words uppercase lg:text-[clamp(3.25rem,5.5vw,5.25rem)]"
-                : "cd-rise font-wordmark text-[clamp(3.4rem,11vw,8.75rem)] leading-[0.82] tracking-[-0.03em] break-words uppercase"
+                : "cd-rise font-wordmark text-[clamp(2.5rem,11vw,8.75rem)] leading-[0.82] tracking-[-0.03em] break-words uppercase"
             }
           >
             <span>{title}</span>

@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { TicketIcon } from "@/components/icons";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { useTx } from "@/components/ciudad/T";
@@ -11,6 +11,16 @@ import { useLocale } from "@/lib/i18n/LocaleProvider";
 import type { Game } from "@/lib/types";
 
 type View = "list" | "calendar";
+
+/** Phones open on the list: the month grid's day cells are too narrow to read there. */
+const PHONE = "(max-width: 47.99rem)";
+function subscribePhone(onChange: () => void) {
+  const mq = window.matchMedia(PHONE);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+const usePhone = () =>
+  useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE).matches, () => false);
 type MonthCursor = { year: number; month: number };
 
 type Locale = "es" | "en";
@@ -105,7 +115,10 @@ export function ScheduleViews({
 }) {
   const { locale } = useLocale();
   const tx = useTx();
-  const [view, setView] = useState<View>("calendar");
+  // null until the reader picks a view: then the screen size decides (CSS on first paint, so phones never flash the grid).
+  const [chosen, setView] = useState<View | null>(null);
+  const phone = usePhone();
+  const view: View = chosen ?? (phone ? "list" : "calendar");
   const today = prParts(now);
 
   const firstMonth = useMemo<MonthCursor>(() => {
@@ -200,8 +213,8 @@ export function ScheduleViews({
         <p className="border-y-[3px] border-ink py-14 text-center font-wordmark text-3xl uppercase">{tx("El calendario se publicará pronto.", "The schedule will be published soon.")}</p>
       )}
 
-      {games.length > 0 && view === "list" && (
-        <div>
+      {games.length > 0 && (chosen === null || view === "list") && (
+        <div className={chosen === null ? "md:hidden" : undefined}>
           {months.map(([month, list]) => (
             <div key={month} className="mb-10">
               <h3 className="mb-2 font-heritage text-sm tracking-[0.28em] uppercase">{month}</h3>
@@ -220,8 +233,8 @@ export function ScheduleViews({
         </div>
       )}
 
-      {games.length > 0 && view === "calendar" && (
-        <div className="border-[3px] border-ink">
+      {games.length > 0 && (chosen === null || view === "calendar") && (
+        <div className={clsx("border-[3px] border-ink", chosen === null && "hidden md:block")}>
           <div className="flex items-center justify-between gap-3 border-b-[3px] border-ink px-4 py-4 sm:px-5">
             <button
               type="button"
