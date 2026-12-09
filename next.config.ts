@@ -24,6 +24,7 @@ const legacyRedirects: [source: string, destination: string][] = [
   ["/player/:slug", "/equipo/:slug"],
   ["/list/:path*", "/equipo"],
   ["/team/leones", "/equipo"],
+  ["/roster", "/equipo"],
   ["/wp/team/leones", "/equipo"],
   ["/staff/:path*", "/equipo#cuerpo-tecnico"],
   ["/position/:path*", "/equipo"],

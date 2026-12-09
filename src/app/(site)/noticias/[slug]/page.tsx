@@ -10,7 +10,7 @@ import { CategoryLabel, LocalDate, Tx } from "@/components/ciudad/T";
 import { RichText } from "@/components/ui/RichText";
 import { getPlayers, getPost, getPosts, getProducts } from "@/lib/data";
 import { cleanLegacyHtml, excerptRepeatsBody, firstParagraphText } from "@/lib/html";
-import { SHARE_IMAGE } from "@/lib/share-image";
+import { SHARE_IMAGE, shareImage } from "@/lib/share-image";
 import { formatPrice, shopPath } from "@/lib/store";
 import { articleJsonLd, JsonLd } from "@/lib/structured-data";
 
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: PageProps<"/noticias/[slug]">
       title: post.title,
       description: post.excerpt || undefined,
       publishedTime: post.date,
-      images: post.image ? [post.image] : [SHARE_IMAGE],
+      images: post.image ? [shareImage(post.image, post.imageAlt ?? post.title)] : [SHARE_IMAGE],
     },
   };
 }

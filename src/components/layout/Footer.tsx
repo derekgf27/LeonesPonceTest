@@ -160,9 +160,13 @@ export function Footer({ settings, year }: { settings: SiteSettings; year: numbe
               href="https://derekgarcia27.com"
               target="_blank"
               rel="noopener"
-              className="inline-flex min-h-11 items-center text-bone/60 underline-offset-4 hover:text-white hover:underline"
+              className="group inline-flex min-h-11 items-center gap-[0.3em] text-bone/60"
             >
-              <Tx es="Sitio creado por Derek García Ferrer" en="Site created by Derek García Ferrer" />
+              <Tx es="Sitio creado por" en="Site created by" />
+              {/* Ember, not crimson: crimson is too dark to read as small text on the black footer. */}
+              <span className="text-ember underline decoration-1 underline-offset-4 transition group-hover:text-white">
+                Derek García Ferrer
+              </span>
               <span className="sr-only">
                 <Tx es="(abre en otra pestaña)" en="(opens in a new tab)" />
               </span>

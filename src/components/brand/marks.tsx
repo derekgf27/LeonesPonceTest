@@ -68,7 +68,8 @@ export function PonceShield({ className, decorative = false }: { className?: str
       width={300}
       height={401}
       aria-hidden={decorative || undefined}
-      className={clsx("h-auto w-auto object-contain", className)}
+      // Size comes from className alone: a default h-auto here would compete with it, and which one wins depends on CSS order in the build.
+      className={clsx("object-contain", className ?? "h-auto w-auto")}
     />
   );
 }
