@@ -1,0 +1,43 @@
+# Deploys the site to the VPS on every push to main (or by hand from the Actions tab).
+# The server does the work: /usr/local/bin/leones-deploy (see deploy/leones-deploy.sh).
+# Secrets (Settings > Secrets and variables > Actions):
+#   DEPLOY_HOST         server IP
+#   DEPLOY_SSH_KEY      private key of the "deployer" user (the key can only run the deploy)
+#   DEPLOY_KNOWN_HOSTS  the server's host key line, so the connection can't be impersonated
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deploys at once; a new push waits for the running one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key \
+              -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -o IdentitiesOnly=yes \
+              -o ServerAliveInterval=30 \
+              "deployer@${DEPLOY_HOST}"
