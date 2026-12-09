@@ -52,7 +52,7 @@ export function CiudadHero({
                 <span className="font-heritage text-[0.26em] tracking-[0.06em] lowercase">
                   de
                 </span>
-                <span className="text-crimson">Ponce</span>
+                <span>Ponce</span>
               </span>
             </span>
           </h1>
