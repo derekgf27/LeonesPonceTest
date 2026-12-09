@@ -153,6 +153,20 @@ export function Footer({ settings, year }: { settings: SiteSettings; year: numbe
             >
               Staff
             </Link>
+            <span aria-hidden className="hidden text-bone/40 sm:inline">
+              ·
+            </span>
+            <a
+              href="https://derekgarcia27.com"
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-11 items-center text-bone/60 underline-offset-4 hover:text-white hover:underline"
+            >
+              <Tx es="Sitio creado por Derek García Ferrer" en="Site created by Derek García Ferrer" />
+              <span className="sr-only">
+                <Tx es="(abre en otra pestaña)" en="(opens in a new tab)" />
+              </span>
+            </a>
           </p>
         </div>
       </div>
