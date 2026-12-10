@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeEntities, parseAcSportsProducts } from "./acsports";
+import { decodeEntities, parseAcSportsProducts, parseSitemapProducts, resolveLive, withAcSportsPrices, type PickedProduct } from "./acsports";
 
 const product = (over: Record<string, unknown> = {}) => ({
   id: 1,
@@ -73,5 +73,57 @@ describe("parseAcSportsProducts", () => {
     expect(parseAcSportsProducts([product({ permalink: "https://acsports.shop/leones-basketball/" })])).toEqual([]);
     expect(parseAcSportsProducts([product({ images: [{ src: "https://evil.example/x.png" }] })])[0].image).toBeNull();
     expect(parseAcSportsProducts({ code: "error" })).toEqual([]);
+  });
+});
+
+describe("parseSitemapProducts", () => {
+  it("reads the published product paths, and gives up when there are none or the list may be cut off", () => {
+    const loc = (p: string) => `<url><loc>https://acsports.shop${p}</loc></url>`;
+    expect(parseSitemapProducts(loc("/product/a/") + loc("/shop/"))).toEqual(new Set(["/product/a/"]));
+    expect(parseSitemapProducts("<html>Page not found</html>")).toBeNull();
+    expect(parseSitemapProducts(Array.from({ length: 2000 }, (_, i) => loc(`/product/p-${i}/`)).join(""))).toBeNull();
+  });
+});
+
+describe("resolveLive", () => {
+  it("trusts an unclear answer only when another page is confirmed open", () => {
+    expect(resolveLive(["live", "gone", "unknown"])).toEqual([true, false, true]);
+    expect(resolveLive(["gone", "unknown"])).toEqual([false, false]);
+    expect(resolveLive(["unknown", "unknown"])).toEqual([false, false]);
+  });
+});
+
+describe("withAcSportsPrices", () => {
+  const picked = (over: Partial<PickedProduct> = {}): PickedProduct => ({
+    name: "Jersey",
+    url: "https://acsports.shop/product/leones-home-short/",
+    image: null,
+    badge: "Oferta",
+    spotlight: false,
+    ...over,
+  });
+
+  it("uses AC Sports' price, even if an old one is still on the product", () => {
+    const old = { ...picked(), price: 25, compareAt: 60 };
+    const [p] = withAcSportsPrices([old], parseAcSportsProducts([product()]));
+    expect([p.price, p.compareAt, p.badge, p.live]).toEqual([50, null, null, true]);
+  });
+
+  it("shows a sale only while AC Sports has one", () => {
+    const catalog = parseAcSportsProducts([
+      product({ on_sale: true, prices: { price: "2500", regular_price: "5000", currency_minor_unit: 2 } }),
+    ]);
+    const [p] = withAcSportsPrices([picked()], catalog);
+    expect([p.price, p.compareAt, p.badge]).toEqual([25, 50, "Oferta"]);
+  });
+
+  it("keeps other labels and drops products AC Sports no longer lists", () => {
+    const list = [picked({ badge: "Nuevo" }), picked({ url: "https://acsports.shop/product/gone/" })];
+    expect(withAcSportsPrices(list, parseAcSportsProducts([product()])).map((p) => p.badge)).toEqual(["Nuevo"]);
+  });
+
+  it("shows no price when AC Sports can't be reached", () => {
+    const [p] = withAcSportsPrices([picked()], null);
+    expect([p.price, p.compareAt, p.badge, p.live]).toEqual([null, null, null, false]);
   });
 });

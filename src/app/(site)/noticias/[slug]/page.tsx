@@ -144,6 +144,7 @@ async function ArticleContent({ params }: { params: PageProps<"/noticias/[slug]"
                 <p className="mt-4 font-semibold leading-snug">{jersey.name}</p>
                 <div className="mt-2 flex items-center justify-between gap-3">
                   <p className="flex items-baseline gap-2">
+                    {jersey.fromPrice ? <span className="text-sm font-semibold"><Tx es="Desde" en="From" /></span> : null}
                     <span className="font-display text-3xl leading-none">{formatPrice(jersey.price)}</span>
                     {jersey.compareAt && jersey.price != null && jersey.compareAt > jersey.price ? (
                       <s className="text-base text-white/90">{formatPrice(jersey.compareAt)}</s>

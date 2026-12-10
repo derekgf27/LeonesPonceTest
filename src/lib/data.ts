@@ -11,8 +11,8 @@ import {
 import { previewNow } from "@/lib/preview-clock";
 import { seasonState, type SeasonState } from "@/lib/offseason";
 import { mergeSeasonGames } from "@/lib/season-games";
-import { liveAcSportsPaths } from "@/lib/acsports";
-import { isSitePath, storeProductPath } from "@/lib/store";
+import { getAcSportsProducts, withAcSportsPrices, type PickedProduct } from "@/lib/acsports";
+import { isSitePath } from "@/lib/store";
 import {
   getBsnGame,
   getBsnPlayer,
@@ -197,8 +197,9 @@ const POST_FIELDS = `
 
 const POST_SUMMARY = `{${POST_FIELDS}}`;
 
+/** No prices here: they always come from AC Sports (withAcSportsPrices). */
 const PRODUCT = `{
-  name, url, "image": coalesce(image.asset->url, legacyImageUrl), price, compareAt, badge,
+  name, url, "image": coalesce(image.asset->url, legacyImageUrl), badge,
   "spotlight": coalesce(spotlight, false)
 }`;
 
@@ -413,7 +414,7 @@ const hasSeason = (
 ) => Boolean(s && (s.ppg != null || s.rpg != null || s.apg != null));
 
 // Hourly (not daily): stats come live from BSN (lib/bsn.ts) and an outer cache's lifetime wins over inner ones.
-export async function getPlayers(): Promise<Player[]> {
+async function loadPlayers(): Promise<Player[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("player", "bsn");
@@ -447,10 +448,28 @@ export async function getPlayers(): Promise<Player[]> {
   );
 }
 
+export async function getPlayers(): Promise<Player[]> {
+  return withJerseyPrices(await loadPlayers());
+}
+
 export async function getPlayer(slug: string): Promise<Player | null> {
+  const player = await loadPlayer(slug);
+  return player ? (await withJerseyPrices([player]))[0] : null;
+}
+
+/** Outside the players' hourly cache, so a jersey's price always matches /tienda. */
+async function withJerseyPrices(players: Player[]): Promise<Player[]> {
+  if (!client || !players.some((p) => p.jersey)) return players;
+  const catalog = await getAcSportsProducts();
+  return players.map((p) =>
+    p.jersey ? { ...p, jersey: withAcSportsPrices([p.jersey], catalog)[0] ?? null } : p,
+  );
+}
+
+async function loadPlayer(slug: string): Promise<Player | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag("player", `player:${slug}`, "bsn", "acsports");
+  cacheTag("player", `player:${slug}`, "bsn");
   const [player, roster, { storeOpen }] = await Promise.all([
     client
       ? query<Player | null>(
@@ -474,11 +493,7 @@ export async function getPlayer(slug: string): Promise<Player | null> {
       : player.stats,
     career: live?.career ?? player.career,
     photo: player.photo ?? live?.photo ?? null,
-    jersey: !player.jersey || !storeOpen
-      ? null
-      : client
-        ? (await withLiveFlag([player.jersey]))[0]
-        : player.jersey,
+    jersey: storeOpen ? player.jersey : null,
   });
 }
 
@@ -521,30 +536,20 @@ export async function getStandings(): Promise<StandingsTable[]> {
   );
 }
 
+/** The featured products, with AC Sports' current prices: the same catalogue /tienda shows, so both always match. */
 export async function getProducts(): Promise<Product[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("featuredProduct", "acsports");
   // Closed store: no products anywhere, which also skips the slow AC Sports checks.
   if (!(await getSettings()).storeOpen) return [];
   if (!client) return seedProducts;
-  return withLiveFlag(
-    await query<Product[]>(
-      `*[_type == "featuredProduct"] | order(order asc)${PRODUCT}`,
-    ),
-  );
+  const [picked, catalog] = await Promise.all([getPickedProducts(), getAcSportsProducts()]);
+  return withAcSportsPrices(picked, catalog);
 }
 
-/** Marks products whose AC Sports page is gone; links that aren't product pages already open the store. */
-async function withLiveFlag<P extends Product>(products: P[]): Promise<P[]> {
-  const paths = products.map((p) => storeProductPath(p.url));
-  const live = await liveAcSportsPaths(
-    paths.filter((p): p is string => p != null),
-  );
-  return products.map((p, i) => ({
-    ...p,
-    live: paths[i] == null || live.has(paths[i]),
-  }));
+async function getPickedProducts(): Promise<PickedProduct[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("featuredProduct");
+  return query<PickedProduct[]>(`*[_type == "featuredProduct"] | order(order asc)${PRODUCT}`);
 }
 
 export async function getSponsors(): Promise<Sponsor[]> {

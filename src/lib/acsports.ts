@@ -2,11 +2,12 @@
  * AC Sports catalogue for /tienda, read from the store's public WooCommerce Store API
  * (read-only, no key). Size choice, cart and payment still happen on AC Sports, inside the
  * on-site frame (/tienda?producto=…). Any failure returns null and /tienda falls back to that frame.
- * Product pages AC Sports has taken down (404) are flagged so the site shows "Próximamente" instead of a broken page.
+ * Products AC Sports hasn't published (their page is a 404) are flagged so the site shows "Próximamente" instead of a broken page.
  */
 import { cacheLife, cacheTag } from "next/cache";
 import type { ShopGroup } from "@/lib/shop";
 import { storeProductPath } from "@/lib/store";
+import type { Product } from "@/lib/types";
 
 const STORE = "https://acsports.shop";
 const API = `${STORE}/wp-json/wc/store/v1/products`;
@@ -127,54 +128,127 @@ export function parseAcSportsProducts(json: unknown): AcSportsProduct[] {
   return out;
 }
 
+/** Prices and product pages are re-read every 15 minutes, in the background. */
+const FRESH = { stale: 300, revalidate: 900, expire: 86_400 };
+
 /** Leones BSN products on AC Sports, newest first. Null when the store can't be reached. */
 export async function getAcSportsProducts(): Promise<AcSportsProduct[] | null> {
   "use cache";
-  cacheLife("hours");
   cacheTag("acsports");
+  const { products, complete } = await readCatalog();
+  // A failed or partial read is tried again after a minute.
+  if (complete) cacheLife(FRESH);
+  else cacheLife("minutes");
+  return products;
+}
+
+/** Limit for the whole read: a slow AC Sports must never hold up a page or fail the build (Next stops at ~50s). */
+const READ_LIMIT_MS = 20_000;
+
+async function readCatalog(): Promise<{ products: AcSportsProduct[] | null; complete: boolean }> {
+  const deadline = AbortSignal.timeout(READ_LIMIT_MS);
   try {
-    const res = await fetch(`${API}?category=${ACSPORTS_CATEGORY}&per_page=100`, {
-      headers: { accept: "application/json", "user-agent": USER_AGENT },
+    const [res, published] = await Promise.all([
+      fetch(`${API}?category=${ACSPORTS_CATEGORY}&per_page=100`, {
+        headers: { accept: "application/json", "user-agent": USER_AGENT },
+        signal: AbortSignal.timeout(10_000),
+      }),
+      readPublishedPaths(),
+    ]);
+    const products = res.ok ? parseAcSportsProducts(await res.json()) : [];
+    if (!products.length) return { products: null, complete: false };
+    if (published) {
+      return { products: products.map((p) => ({ ...p, live: published.has(p.path) })), complete: true };
+    }
+    // No sitemap: check each page instead, a few at a time to go easy on the store.
+    const checks: PageCheck[] = [];
+    for (let i = 0; i < products.length; i += 8) {
+      checks.push(...(await Promise.all(products.slice(i, i + 8).map((p) => checkPage(p.path, deadline)))));
+    }
+    const live = resolveLive(checks);
+    return { products: products.map((p, i) => ({ ...p, live: live[i] })), complete: !checks.includes("unknown") };
+  } catch {
+    return { products: null, complete: false };
+  }
+}
+
+/**
+ * Every product AC Sports has published, from its public sitemap: one request instead of one per product.
+ * The product feed also lists unpublished products, whose pages are "not found". Null when it can't be read.
+ */
+async function readPublishedPaths(): Promise<Set<string> | null> {
+  try {
+    const res = await fetch(`${STORE}/wp-sitemap-posts-product-1.xml`, {
+      headers: { "user-agent": USER_AGENT },
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) return null;
-    const products = parseAcSportsProducts(await res.json());
-    if (!products.length) return null;
-    const live = await liveAcSportsPaths(products.map((p) => p.path));
-    return products.map((p) => ({ ...p, live: live.has(p.path) }));
+    return res.ok ? parseSitemapProducts(await res.text()) : null;
   } catch {
     return null;
   }
 }
 
-/**
- * Whether an AC Sports product page opens. Only a clear "not found" counts as gone,
- * so a slow or unreachable store never hides products.
- */
-export async function isAcSportsPageLive(path: string): Promise<boolean> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("acsports");
+/** WordPress splits sitemaps at 2,000 links: a full one may be missing products, so it isn't used. */
+const SITEMAP_PAGE = 2000;
+
+export function parseSitemapProducts(xml: string): Set<string> | null {
+  const links = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => storeProductPath(m[1].trim()));
+  const paths = new Set(links.filter((p): p is string => p != null));
+  return paths.size && links.length < SITEMAP_PAGE ? paths : null;
+}
+
+export type PageCheck = "live" | "gone" | "unknown";
+
+/** Whether an AC Sports product page opens. "unknown" = no clear answer (slow, blocked or failing store). */
+async function checkPage(path: string, deadline: AbortSignal): Promise<PageCheck> {
   try {
     const res = await fetch(`${STORE}${path}`, {
       method: "HEAD",
       headers: { "user-agent": USER_AGENT },
-      signal: AbortSignal.timeout(8_000),
+      signal: AbortSignal.any([deadline, AbortSignal.timeout(8_000)]),
     });
-    return res.status !== 404 && res.status !== 410;
+    if (res.ok) return "live";
+    return res.status === 404 || res.status === 410 ? "gone" : "unknown";
   } catch {
-    return true;
+    return "unknown";
   }
 }
 
-/** The product paths whose pages open, checked a few at a time to go easy on the store. */
-export async function liveAcSportsPaths(paths: string[]): Promise<Set<string>> {
-  const unique = [...new Set(paths)];
-  const live = new Set<string>();
-  for (let i = 0; i < unique.length; i += 8) {
-    const batch = unique.slice(i, i + 8);
-    const ok = await Promise.all(batch.map(isAcSportsPageLive));
-    batch.forEach((path, j) => ok[j] && live.add(path));
-  }
-  return live;
+/**
+ * Pages without a clear answer count as open only when another page is confirmed open: one slow reply doesn't
+ * hide a product, and a store that is down (or hasn't published its products) never gets buy buttons.
+ */
+export function resolveLive(checks: PageCheck[]): boolean[] {
+  const storeOpen = checks.includes("live");
+  return checks.map((c) => c === "live" || (c === "unknown" && storeOpen));
+}
+
+/** A product picked in Sanity: which one to show, its photo and label. It never carries a price. */
+export type PickedProduct = Omit<Product, "price" | "compareAt" | "fromPrice" | "live">;
+
+const SALE_BADGE = /oferta|descuento|sale|rebaja|%/i;
+
+/**
+ * Adds AC Sports' current price, sale and availability to the products picked in Sanity. Products AC Sports no
+ * longer lists are dropped. If AC Sports can't be reached, they show without a price rather than an old one.
+ */
+export function withAcSportsPrices(picked: PickedProduct[], catalog: AcSportsProduct[] | null): Product[] {
+  const byPath = new Map((catalog ?? []).map((p) => [p.path.replace(/\/$/, ""), p]));
+  return picked.flatMap((p) => {
+    const path = storeProductPath(p.url)?.replace(/\/$/, "");
+    const item = path ? byPath.get(path) : undefined;
+    if (catalog && !item) return [];
+    const onSale = item?.regularPrice != null;
+    return [
+      {
+        ...p,
+        price: item?.price ?? null,
+        compareAt: item?.regularPrice ?? null,
+        fromPrice: item?.fromPrice ?? false,
+        // An "Oferta" label only stays while AC Sports has the product on sale.
+        badge: p.badge && SALE_BADGE.test(p.badge) && !onSale ? null : p.badge,
+        live: item?.live ?? false,
+      },
+    ];
+  });
 }

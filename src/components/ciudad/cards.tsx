@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowIcon } from "@/components/icons";
 import { ClawFill, DuoImage } from "@/components/ciudad/parts";
 import { isBsnPhoto } from "@/lib/bsn-parse";
-import { CategoryLabel, LocalDate, T } from "@/components/ciudad/T";
+import { CategoryLabel, LocalDate, T, Tx } from "@/components/ciudad/T";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { discountPercent } from "@/lib/ciudad";
 import { formatPrice, productPath, shopPath } from "@/lib/store";
@@ -158,6 +158,11 @@ export function ProductArchCard({ product, source }: { product: Product; source:
           <span className="sr-only">
             <T k="now" />:
           </span>
+          {product.fromPrice ? (
+            <span className="text-sm font-semibold">
+              <Tx es="Desde" en="From" />
+            </span>
+          ) : null}
           <span className="font-display text-3xl leading-none tabular-nums">{formatPrice(product.price)}</span>
           {product.compareAt && product.compareAt > product.price ? (
             <s className="text-base text-white/90 tabular-nums">

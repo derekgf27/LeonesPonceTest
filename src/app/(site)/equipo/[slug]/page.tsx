@@ -507,6 +507,7 @@ function JerseyCard({
           )}
         >
           <p className="flex items-baseline gap-2">
+            {jersey.fromPrice ? <span className="text-sm font-semibold"><Tx es="Desde" en="From" /></span> : null}
             <span
               className={clsx(
                 "font-display leading-none",

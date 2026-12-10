@@ -31,8 +31,12 @@ export interface Product {
   name: string;
   url: string;
   image: string | null;
+  /** Always AC Sports' current price (lib/acsports.ts); null when it can't be read. */
   price: number | null;
+  /** AC Sports' regular price while the product is on sale. */
   compareAt: number | null;
+  /** Sizes cost different amounts: shown as "Desde". */
+  fromPrice?: boolean;
   badge: string | null;
   spotlight: boolean;
   /** False when the product's AC Sports page is gone (404): cards say "Próximamente" and open the store instead. */
