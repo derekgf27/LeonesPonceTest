@@ -563,10 +563,10 @@ export function StandingsEditor({
   };
   const endDrag = () => setDragging(null);
 
-  const num = "min-h-11 w-16 border-2 border-ink bg-white px-2 text-center font-display text-xl tabular-nums";
+  const num = "min-h-11 w-full sm:w-16 border-2 border-ink bg-white px-2 text-center font-display text-xl tabular-nums";
 
   return (
-    <form action={action} className="border-t-[3px] border-ink pt-4">
+    <form action={action} className="min-w-0 border-t-[3px] border-ink pt-4">
       <input type="hidden" name="tableId" value={tableId} />
       <input type="hidden" name="rows" value={JSON.stringify(rows.map(({ teamId, w, l, diff }) => ({ teamId, w, l, diff })))} />
       <p aria-live="polite" className="sr-only">
@@ -574,8 +574,9 @@ export function StandingsEditor({
       </p>
       <h2 className="mb-3 font-wordmark text-3xl uppercase">{name}</h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[34rem] border-collapse text-left">
-          <thead>
+        {/* Phones: each team takes two lines (team, then G / P / Dif), so nothing runs off the screen. */}
+        <table className="w-full border-collapse text-left max-sm:block sm:min-w-[34rem]">
+          <thead className="max-sm:hidden">
             <tr className="border-b-[3px] border-ink text-xs font-bold tracking-[0.14em] uppercase">
               <th scope="col" className="w-24 py-2">#</th>
               <th scope="col" className="py-2">Equipo</th>
@@ -585,18 +586,16 @@ export function StandingsEditor({
               <th scope="col" className="w-14 py-2"><span className="sr-only">Quitar</span></th>
             </tr>
           </thead>
-          <tbody ref={tbody}>
+          <tbody ref={tbody} className="max-sm:block max-sm:border-t-[3px] max-sm:border-ink">
             {rows.map((r, i) => (
               <tr
                 key={r.uid}
                 data-row
-                className={
-                  dragging === r.uid
-                    ? "relative z-10 border-b border-ink/20 bg-white shadow-[4px_4px_0_var(--color-crimson)] outline-2 outline-ink"
-                    : "border-b border-ink/20"
-                }
+                className={`border-b border-ink/20 max-sm:grid max-sm:grid-cols-[4.25rem_1fr_1fr_1fr_2.75rem] max-sm:gap-2 max-sm:py-3 ${
+                  dragging === r.uid ? "relative z-10 bg-white shadow-[4px_4px_0_var(--color-crimson)] outline-2 outline-ink" : ""
+                }`}
               >
-                <td className="py-2">
+                <td className="py-2 max-sm:py-0">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -621,7 +620,7 @@ export function StandingsEditor({
                     <span className="font-display text-xl tabular-nums">{i + 1}</span>
                   </div>
                 </td>
-                <td className="py-2 pr-2">
+                <td className="py-2 pr-2 max-sm:col-span-3 max-sm:py-0 max-sm:pr-0">
                   <label className="sr-only" htmlFor={`${tableId}-t${i}`}>Equipo en posición {i + 1}</label>
                   <select id={`${tableId}-t${i}`} value={r.teamId} onChange={(e) => update(i, { teamId: e.target.value })} className={inputCls}>
                     <option value="">Escoge…</option>
@@ -631,14 +630,20 @@ export function StandingsEditor({
                   </select>
                 </td>
                 {(["w", "l", "diff"] as const).map((k) => (
-                  <td key={k} className="py-2 text-center">
+                  <td
+                    key={k}
+                    className={`py-2 text-center max-sm:row-start-2 max-sm:py-0 ${k === "w" ? "max-sm:col-start-2" : k === "l" ? "max-sm:col-start-3" : "max-sm:col-start-4"}`}
+                  >
+                    <span aria-hidden className="mb-0.5 block text-xs font-bold uppercase sm:hidden">
+                      {k === "w" ? "G" : k === "l" ? "P" : "Dif"}
+                    </span>
                     <label className="sr-only" htmlFor={`${tableId}-${k}${i}`}>
                       {k === "w" ? "Ganados" : k === "l" ? "Perdidos" : "Diferencial"}, fila {i + 1}
                     </label>
                     <input id={`${tableId}-${k}${i}`} inputMode="numeric" value={r[k]} onChange={(e) => update(i, { [k]: e.target.value })} className={num} />
                   </td>
                 ))}
-                <td className="py-2">
+                <td className={`py-2 max-sm:py-0 ${confirming === r.uid ? "max-sm:col-span-full max-sm:row-start-3" : "max-sm:col-start-5 max-sm:row-start-1"}`}>
                   {confirming === r.uid ? (
                     <div role="group" aria-label={`Confirmar quitar ${teamName(r.teamId)}`} className="flex items-center justify-end gap-1 whitespace-nowrap pl-2">
                       <span className="text-sm font-semibold">¿Quitar?</span>

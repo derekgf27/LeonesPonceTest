@@ -292,7 +292,7 @@ async function NewsSection({ sp }: { sp: Search }) {
               ) : null}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">
+              <p className="font-semibold break-words sm:truncate">
                 {post.status === "draft" ? <span className="mr-2 border-2 border-ink px-1.5 text-xs font-bold uppercase">Borrador</span> : null}
                 {post.status === "changes" ? (
                   <span className="mr-2 border-2 border-crimson px-1.5 text-xs font-bold text-crimson uppercase">Cambios sin publicar</span>
@@ -304,7 +304,7 @@ async function NewsSection({ sp }: { sp: Search }) {
                 {fmt(post.publishedAt, { day: "numeric", month: "short", year: "numeric" })} · {CATEGORY_LABEL[post.category] ?? post.category}
               </p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className={rowActions}>
               <Link href={`/publicar?s=noticias&edit=${encodeURIComponent(post.id)}`} className="inline-flex min-h-11 items-center px-3 text-sm font-bold tracking-[0.12em] uppercase underline-offset-4 hover:underline">
                 Editar
               </Link>
@@ -416,7 +416,7 @@ async function GamesSection({ sp }: { sp: Search }) {
                   <span className="font-sans text-sm text-ink/70">Sin marcador</span>
                 )}
               </p>
-              <div className="flex items-center gap-1">
+              <div className={rowActions}>
                 <Link href={`/publicar?s=juegos&edit=${encodeURIComponent(g._id)}`} className="inline-flex min-h-11 items-center px-3 text-sm font-bold tracking-[0.12em] uppercase underline-offset-4 hover:underline">
                   Editar
                 </Link>
@@ -463,7 +463,7 @@ async function MediaSection() {
           <h2 className="mb-3 font-heritage text-xs tracking-[0.2em] uppercase sm:text-[0.8125rem]">Añadidos recientemente</h2>
           <ul className="divide-y divide-ink/20 border-y-[3px] border-ink">
             {items.map((m) => (
-              <li key={m._id} className="flex items-center gap-3 py-3">
+              <li key={m._id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
                 <div className="h-12 w-16 shrink-0 overflow-hidden border border-ink bg-[var(--cd-paper-deep)]">
                   {m.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- staff-only thumbnail
@@ -472,7 +472,7 @@ async function MediaSection() {
                     <span className="grid size-full place-items-center text-xs font-bold">▶ YT</span>
                   )}
                 </div>
-                <p className="min-w-0 flex-1 truncate">{m.caption}</p>
+                <p className="min-w-32 flex-1 break-words sm:truncate">{m.caption}</p>
                 <DeleteButton action={deleteMedia} id={m._id} />
               </li>
             ))}
@@ -494,7 +494,7 @@ async function StandingsSection() {
       <p className="mb-8 max-w-2xl text-ink/80">
         Pon los equipos en el orden de la tabla y actualiza ganados (G), perdidos (P) y diferencial (Dif). Los cambios salen en el sitio al guardar.
       </p>
-      <div className="grid gap-14">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-14">
         {tables.map((t) => (
           <StandingsEditor key={t._id} tableId={t._id} name={t.name} rows={t.rows} teams={teams} />
         ))}
@@ -506,6 +506,8 @@ async function StandingsSection() {
 
 /* ---------- Roster ---------- */
 
+/** A list row's buttons: beside the text on wide screens; on their own line on phones, so names aren't cut off. */
+const rowActions = "flex flex-wrap items-center gap-1 max-sm:w-full max-sm:justify-end";
 const rowLink = "inline-flex min-h-11 items-center px-3 text-sm font-bold tracking-[0.12em] uppercase underline-offset-4 hover:underline";
 
 async function RosterSection({ sp }: { sp: Search }) {
@@ -562,14 +564,14 @@ async function RosterSection({ sp }: { sp: Search }) {
             </div>
             <p className="w-12 font-display text-2xl tabular-nums">{p.doubleZero ? "00" : (p.number ?? "—")}</p>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">
+              <p className="font-semibold break-words sm:truncate">
                 {p.name}
                 {p.isImport ? <span className="ml-2 border-2 border-ink px-1.5 text-xs font-bold uppercase">Refuerzo</span> : null}
                 {!p.active ? <span className="ml-2 text-xs font-bold text-crimson uppercase">Fuera del roster</span> : null}
               </p>
               <p className="text-sm text-ink/75">{p.position ?? "Sin posición"}</p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className={rowActions}>
               <Link href={`/publicar?s=plantel&edit=${encodeURIComponent(p._id)}`} className={rowLink}>
                 Editar
               </Link>
@@ -637,7 +639,7 @@ async function SponsorsSection({ sp }: { sp: Search }) {
               ) : null}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{a.name}</p>
+              <p className="font-semibold break-words sm:truncate">{a.name}</p>
               <p className="text-sm text-ink/75">
                 {a.active ? null : <strong className="text-crimson">Fuera del sitio · </strong>}
                 {TIER_LABEL[a.tier] ?? a.tier}
@@ -645,7 +647,7 @@ async function SponsorsSection({ sp }: { sp: Search }) {
                 {a.logoUrl ? "" : " · Falta el logo"}
               </p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className={rowActions}>
               <Link href={`/publicar?s=auspiciadores&edit=${encodeURIComponent(a._id)}`} className={rowLink}>
                 Editar
               </Link>
@@ -816,7 +818,7 @@ async function AccountsSection({ user }: { user: PanelUser }) {
                       <span className="ml-2 text-xs font-bold text-crimson uppercase">Contraseña temporal</span>
                     ) : null}
                   </p>
-                  <p className="truncate text-sm text-ink/75">{a.email}</p>
+                  <p className="text-sm break-all text-ink/75">{a.email}</p>
                   {self ? null : (
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <AccountOp id={a._id} op={a.role === "admin" ? "editor" : "admin"}>
