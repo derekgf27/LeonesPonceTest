@@ -16,6 +16,7 @@ import {
   updateAccount,
 } from "@/app/publicar/actions";
 import { PanelAlert } from "@/components/panel/Alert";
+import { PanelHeader } from "@/components/panel/PanelHeader";
 import {
   AnnouncementForm,
   ChangeOwnPasswordForm,
@@ -139,53 +140,12 @@ async function Panel({ searchParams }: { searchParams: Promise<Search> }) {
 
   return (
     <>
-      <header className="cd-dark sticky top-0 z-20 border-b-[3px] border-crimson bg-ink text-bone">
-        <div className="container-x flex min-h-16 flex-wrap items-center gap-x-6 gap-y-2 py-2">
-          <Link href="/publicar" className="flex items-center gap-3">
-            <Image src="/brand/logo-mascot.png" alt="" width={40} height={43} className="h-10 w-auto" />
-            <span className="font-wordmark text-xl uppercase">Panel</span>
-          </Link>
-          <nav aria-label="Secciones del panel" className="order-3 w-full sm:order-none sm:w-auto">
-            <ul className="flex flex-wrap gap-1">
-              {visible.map(([key, label]) => (
-                <li key={key}>
-                  <Link
-                    href={`/publicar?s=${key}`}
-                    aria-current={section === key ? "page" : undefined}
-                    className={
-                      section === key
-                        ? "inline-flex min-h-11 items-center px-3 text-sm font-bold tracking-[0.12em] uppercase underline decoration-crimson decoration-[3px] underline-offset-8"
-                        : "inline-flex min-h-11 items-center px-3 text-sm font-bold tracking-[0.12em] text-bone/80 uppercase hover:text-white"
-                    }
-                  >
-                    {label}
-                    {key === "solicitudes" && freshRequests > 0 ? (
-                      <span className="ml-1.5 inline-grid min-w-6 place-items-center bg-crimson px-1.5 text-xs leading-6 text-white tabular-nums">
-                        {freshRequests}
-                        <span className="sr-only"> nuevas</span>
-                      </span>
-                    ) : null}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <Link href="/publicar?s=cuenta" className="hidden min-h-11 flex-col justify-center px-2 text-right leading-tight sm:flex">
-              <span className="text-sm font-semibold">{user.name}</span>
-              <span className="text-xs tracking-[0.12em] text-bone/75 uppercase">{user.role === "admin" ? "Administrador" : "Editor"}</span>
-            </Link>
-            <Link href="/" target="_blank" className="inline-flex min-h-11 items-center px-3 text-sm font-bold tracking-[0.12em] uppercase hover:underline">
-              Ver sitio ↗
-            </Link>
-            <form action={logout}>
-              <button type="submit" className="inline-flex min-h-11 items-center border border-bone/40 px-3 text-sm font-bold tracking-[0.12em] uppercase hover:bg-bone hover:text-ink">
-                Salir
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
+      <PanelHeader
+        sections={visible.map(([key, label]) => ({ key, label }))}
+        current={section}
+        freshRequests={freshRequests}
+        user={user}
+      />
 
       <div className="container-x py-10 lg:py-14">
         {sp.ok ? (
