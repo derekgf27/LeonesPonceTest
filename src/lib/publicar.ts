@@ -12,10 +12,9 @@
 import { randomBytes } from "node:crypto";
 import { createClient, type SanityClient } from "@sanity/client";
 import { cookies } from "next/headers";
-import { normalizeEmail, signSession, verifySession } from "@/lib/panel/auth-core";
+import { normalizeEmail, PUBLICAR_COOKIE, signSession, verifySession } from "@/lib/panel/auth-core";
 import { apiVersion, dataset, projectId } from "@/sanity/env";
 
-export const PUBLICAR_COOKIE = "leones_publicar";
 const SESSION_DAYS = 14;
 export const MASTER_ID = "master";
 

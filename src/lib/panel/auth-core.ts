@@ -4,6 +4,8 @@
  */
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
+export const PUBLICAR_COOKIE = "leones_publicar";
+
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 32 } as const;
 
 /** "scrypt$N$r$p$salt$hash" (base64url parts). */
