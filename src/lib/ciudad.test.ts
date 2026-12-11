@@ -62,7 +62,7 @@ describe("gameResult", () => {
 });
 
 describe("leonesTable", () => {
-  const row = (slug: string) => ({ team: { slug, name: slug, logo: null }, w: 1, l: 1, diff: 0 });
+  const row = (slug: string) => ({ team: { slug, name: slug, logo: null }, w: 1, l: 1 });
   it("prefers the table that contains the Leones", () => {
     const tables: StandingsTable[] = [
       { name: "A", rows: [row("mets")] },

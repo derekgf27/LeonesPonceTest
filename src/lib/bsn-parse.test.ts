@@ -13,6 +13,7 @@ import {
   parseBsnRecentGames,
   parseBsnRecord,
   parseBsnRoster,
+  parseBsnStandings,
   parseBsnTeamSeasonStats,
   parseBsnTeamSeason,
   sliceJson,
@@ -365,5 +366,37 @@ describe("parseBsnPlayerLines", () => {
   });
   it("is empty for errors", () => {
     expect(parseBsnPlayerLines({ errors: [{ message: "Operation name is required." }] })).toEqual([]);
+  });
+});
+
+describe("parseBsnStandings", () => {
+  const row = (code: string, nick: string, won: number | null, lost: number) => ({ team: { name: nick, nick, code }, won, lost, pct: ".500" });
+  const standingsPage = (groups: unknown) => page(`["$","$L2e",null,{"id":"standings","groups":${JSON.stringify(groups)},"games":[]}]`);
+
+  it("reads the two groups of 2026 in BSN's order", () => {
+    const html = standingsPage([
+      { name: "Grupo A", rows: [row("BAY", "Vaqueros", 22, 12)] },
+      { name: "Grupo B", rows: [row("SGE", "Atléticos", 21, 13), row("PON", "Leones", 15, 19)] },
+    ]);
+    expect(parseBsnStandings(html)).toEqual([
+      { name: "Grupo A", rows: [{ code: "BAY", nickname: "Vaqueros", w: 22, l: 12 }] },
+      {
+        name: "Grupo B",
+        rows: [
+          { code: "SGE", nickname: "Atléticos", w: 21, l: 13 },
+          { code: "PON", nickname: "Leones", w: 15, l: 19 },
+        ],
+      },
+    ]);
+  });
+  it("reads a single table without a name, as from 2027, starting at 0-0", () => {
+    const tables = parseBsnStandings(standingsPage([{ name: null, rows: [row("BAY", "Vaqueros", 0, 0), row("PON", "Leones", 0, 0)] }]));
+    expect(tables).toHaveLength(1);
+    expect(tables[0].rows.map((r) => r.code)).toEqual(["BAY", "PON"]);
+  });
+  it("is empty when a row is incomplete, the Leones are missing or the page has no table", () => {
+    expect(parseBsnStandings(standingsPage([{ name: "", rows: [row("PON", "Leones", 1, 0), row("BAY", "Vaqueros", null, 1)] }]))).toEqual([]);
+    expect(parseBsnStandings(standingsPage([{ name: "", rows: [row("BAY", "Vaqueros", 1, 0)] }]))).toEqual([]);
+    expect(parseBsnStandings("<p>Mantenimiento</p>")).toEqual([]);
   });
 });

@@ -147,9 +147,10 @@ export default async function CalendarioPage() {
               kicker="BSN"
               title={past != null ? <Tx es={`Posiciones finales ${past}`} en={`${past} final standings`} /> : <Tx es="Posiciones" en="Standings" />}
             />
-            <div className="grid gap-12 md:grid-cols-2">
+            {/* From 2027 the BSN has a single table of 12 teams; 2026 and earlier had two groups. */}
+            <div className={tables.length > 1 ? "grid gap-12 md:grid-cols-2" : "max-w-4xl"}>
               {tables.map((t) => (
-                <RuledStandings key={t.name} table={t} caption />
+                <RuledStandings key={t.name} table={t} caption={tables.length > 1} />
               ))}
             </div>
           </div>

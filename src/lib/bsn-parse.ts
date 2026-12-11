@@ -696,3 +696,39 @@ export function parseBsnSchedule(json: unknown): BsnScheduleGame[] {
   }
   return games.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export type BsnStandingsTable = {
+  name: string;
+  /** In BSN's order, ties already broken. */
+  rows: { code: string; nickname: string; w: number; l: number }[];
+};
+
+/**
+ * The regular-season standings on /posiciones: one table per group (two in 2026, a single one from 2027).
+ * Empty unless every row is complete and the Leones are in it, so a half-read page never reaches the site.
+ */
+export function parseBsnStandings(html: string): BsnStandingsTable[] {
+  const text = rscText(html);
+  const key = '"groups":';
+  for (let at = text.indexOf(key); at !== -1; at = text.indexOf(key, at + key.length)) {
+    const groups = sliceJson(text, at + key.length);
+    if (!Array.isArray(groups)) continue;
+    const tables: BsnStandingsTable[] = [];
+    let complete = true;
+    for (const g of groups as { name?: string | null; rows?: { team?: { code?: string; nick?: string }; won?: number; lost?: number }[] }[]) {
+      if (!Array.isArray(g?.rows)) {
+        complete = false;
+        break;
+      }
+      const rows = g.rows.flatMap((r) =>
+        r?.team?.code && r.team.nick && Number.isInteger(r.won) && Number.isInteger(r.lost)
+          ? [{ code: r.team.code, nickname: r.team.nick, w: r.won!, l: r.lost! }]
+          : [],
+      );
+      if (rows.length !== g.rows.length) complete = false;
+      if (rows.length) tables.push({ name: g.name ?? "", rows });
+    }
+    if (complete && tables.some((t) => t.rows.some((r) => r.code === LEONES_CODE))) return tables;
+  }
+  return [];
+}

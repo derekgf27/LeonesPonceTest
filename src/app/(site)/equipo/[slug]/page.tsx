@@ -89,7 +89,6 @@ async function PlayerContent({
     },
     { es: "Natural de", en: "Hometown", value: player.hometown },
     { es: "Nacionalidad", en: "Nationality", value: player.nationality },
-    { es: "Universidad", en: "College", value: player.college },
     {
       es: "Estatus",
       en: "Status",

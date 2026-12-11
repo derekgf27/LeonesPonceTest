@@ -20,6 +20,7 @@ import {
   setNextGame,
   type FormState,
 } from "@/app/publicar/actions";
+import { POSITIONS } from "@/lib/positions";
 
 const INITIAL: FormState = { error: null };
 
@@ -705,7 +706,6 @@ export type PlayerFormValues = {
   birthDate: string;
   hometown: string;
   nationality: string;
-  college: string;
   photoUrl: string | null;
 };
 
@@ -731,14 +731,21 @@ export function PlayerForm({ values }: { values: PlayerFormValues }) {
         </div>
       </div>
       <div className="grid gap-6 sm:grid-cols-3">
-        {text("position", "Posición", "Escolta")}
+        <div>
+          <label htmlFor="position" className={labelCls}>Posición</label>
+          <select id="position" name="position" defaultValue={values.position} className={inputCls}>
+            <option value="">Escoge…</option>
+            {POSITIONS.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
+        </div>
         {text("height", "Estatura", "6'4\"")}
         {text("weight", "Peso", "210 lbs")}
       </div>
-      <div className="grid gap-6 sm:grid-cols-3">
+      <div className="grid gap-6 sm:grid-cols-2">
         {text("hometown", "Natural de", "Ponce, PR")}
         {text("nationality", "Nacionalidad", "Puerto Rico")}
-        {text("college", "Universidad")}
       </div>
       <div className="grid gap-6 sm:grid-cols-[1fr_1fr]">
         <div>
@@ -759,17 +766,13 @@ export function PlayerForm({ values }: { values: PlayerFormValues }) {
       <div className="flex flex-wrap gap-6">
         <label className="flex min-h-11 items-center gap-3">
           <input type="checkbox" name="active" defaultChecked={values.active} className="size-5 accent-crimson" />
-          <span className="font-semibold">En el roster actual (se ve en el sitio)</span>
+          <span className="font-semibold">En el roster actual</span>
         </label>
         <label className="flex min-h-11 items-center gap-3">
           <input type="checkbox" name="isImport" defaultChecked={values.isImport} className="size-5 accent-crimson" />
           <span className="font-semibold">Refuerzo</span>
         </label>
       </div>
-      <p className="text-sm text-ink/75">
-        Estadísticas y biografía del jugador se editan en{" "}
-        <Link href="/studio" className="font-semibold underline">/studio</Link>.
-      </p>
       <ErrorNote error={state.error} />
       <div className="flex flex-wrap items-center gap-4">
         <SubmitButton>{values.id ? "Guardar jugador" : "Añadir jugador"}</SubmitButton>
@@ -873,7 +876,7 @@ export function CreateAccountForm() {
         <label htmlFor="acc-role" className={labelCls}>Permiso</label>
         <select id="acc-role" name="role" defaultValue="editor" className={inputCls}>
           <option value="editor">Editor (publica contenido)</option>
-          <option value="admin">Administrador (también auspiciadores, solicitudes y cuentas)</option>
+          <option value="admin">Administrador (también juegos, posiciones, auspiciadores, solicitudes y cuentas)</option>
         </select>
       </div>
       <ErrorNote error={state.error} />

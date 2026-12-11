@@ -55,7 +55,6 @@ export interface Player {
   birthDate: string | null;
   hometown: string | null;
   nationality: string | null;
-  college: string | null;
   photo: string | null;
   stats: { ppg: number | null; rpg: number | null; apg: number | null } | null;
   /** Whole BSN career (all teams), per-game averages and shooting percentages. */
@@ -128,7 +127,7 @@ export interface LastGame {
 
 export interface StandingsTable {
   name: string;
-  rows: { team: Team; w: number; l: number; diff: number }[];
+  rows: { team: Team; w: number; l: number }[];
 }
 
 export interface Sponsor {

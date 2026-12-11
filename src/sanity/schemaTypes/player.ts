@@ -1,12 +1,5 @@
 import { defineArrayMember, defineField, defineType } from "sanity";
-
-export const POSITIONS = [
-  { title: "Base", value: "Base" },
-  { title: "Escolta", value: "Escolta" },
-  { title: "Alero", value: "Alero" },
-  { title: "Ala-Pívot", value: "Ala-Pívot" },
-  { title: "Pívot", value: "Pívot" },
-];
+import { POSITIONS } from "../../lib/positions";
 
 export const player = defineType({
   name: "player",
@@ -37,14 +30,13 @@ export const player = defineType({
       initialValue: false,
       hidden: ({ document }) => document?.number !== 0,
     }),
-    defineField({ name: "position", title: "Posición", type: "string", options: { list: POSITIONS } }),
+    defineField({ name: "position", title: "Posición", type: "string", options: { list: [...POSITIONS] } }),
     defineField({ name: "isImport", title: "Refuerzo (importado)", type: "boolean", initialValue: false }),
     defineField({ name: "height", title: "Estatura", type: "string", description: "Ej. 6'8\"" }),
     defineField({ name: "weight", title: "Peso", type: "string", description: "Ej. 220 lb" }),
     defineField({ name: "birthDate", title: "Fecha de nacimiento", type: "date" }),
     defineField({ name: "hometown", title: "Pueblo / Ciudad natal", type: "string" }),
     defineField({ name: "nationality", title: "Nacionalidad", type: "string", initialValue: "Puerto Rico" }),
-    defineField({ name: "college", title: "Universidad", type: "string" }),
     defineField({
       name: "photo",
       title: "Foto (retrato)",

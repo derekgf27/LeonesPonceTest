@@ -15,7 +15,7 @@ const fold = (s: string) =>
 const SAME_GAME_MS = 36 * 3_600_000;
 
 /** The Sanity team for a BSN nickname ("Atléticos" ↔ "Atleticos"), or a plain stand-in without a logo. */
-function teamFor(code: string, nickname: string, teams: Team[]): Team {
+export function teamFor(code: string, nickname: string, teams: Team[]): Team {
   return teams.find((t) => fold(t.name) === fold(nickname)) ?? { slug: code.toLowerCase(), name: nickname, logo: null };
 }
 

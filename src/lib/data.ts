@@ -10,7 +10,7 @@ import {
 } from "@/content/site";
 import { previewNow } from "@/lib/preview-clock";
 import { seasonState, type SeasonState } from "@/lib/offseason";
-import { mergeSeasonGames } from "@/lib/season-games";
+import { mergeSeasonGames, teamFor } from "@/lib/season-games";
 import { getAcSportsProducts, withAcSportsPrices, type PickedProduct } from "@/lib/acsports";
 import { isSitePath } from "@/lib/store";
 import {
@@ -21,6 +21,7 @@ import {
   getBsnRecord,
   getBsnRoster,
   getBsnSchedule,
+  getBsnStandings,
   getBsnTeam,
   getBsnTeamSeasonStats,
 } from "@/lib/bsn";
@@ -143,7 +144,6 @@ const seedPlayers: Player[] = seed.players.map((p) => ({
   birthDate: null,
   hometown: null,
   nationality: p.nationality,
-  college: null,
   photo: p.photo,
   stats: null,
   career: null,
@@ -176,7 +176,6 @@ const seedStandings: StandingsTable[] = seed.standings.map((t) => ({
     team: seedTeams[r.team] ?? { slug: r.team, name: r.team, logo: null },
     w: r.w,
     l: r.l,
-    diff: r.diff,
   })),
 }));
 
@@ -207,7 +206,7 @@ const TEAM = `{ "slug": slug.current, name, "logo": coalesce(logo.asset->url, le
 
 const PLAYER = `{
   "slug": slug.current, name, "number": select(number == 0 && doubleZero == true => "00", defined(number) => string(number), null), position, "isImport": coalesce(isImport, false), height, weight,
-  birthDate, hometown, nationality, college, "photo": photo.asset->url, stats, career, bsnUrl, bio,
+  birthDate, hometown, nationality, "photo": photo.asset->url, stats, career, bsnUrl, bio,
   "jersey": jerseyProduct->${PRODUCT}
 }`;
 
@@ -526,13 +525,22 @@ export async function getGames(): Promise<Game[]> {
   return mergeSeasonGames(panel, bsn, teams);
 }
 
+/** The standings as BSN publishes them; the Panel's tables only if BSN can't be reached. */
 export async function getStandings(): Promise<StandingsTable[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag("standingsTable");
+  cacheTag("standingsTable", "team", "bsn");
   if (!client) return seedStandings;
+  const bsn = await getBsnStandings();
+  if (bsn.length) {
+    const teams = await query<Team[]>(`*[_type == "team"]${TEAM}`);
+    return bsn.map((t) => ({
+      name: t.name,
+      rows: t.rows.map((r) => ({ team: teamFor(r.code, r.nickname, teams), w: r.w, l: r.l })),
+    }));
+  }
   return query<StandingsTable[]>(
-    `*[_type == "standingsTable"] | order(order asc){ name, "rows": rows[]{ "team": team->${TEAM}, w, l, diff } }`,
+    `*[_type == "standingsTable"] | order(order asc){ name, "rows": rows[]{ "team": team->${TEAM}, w, l } }`,
   );
 }
 

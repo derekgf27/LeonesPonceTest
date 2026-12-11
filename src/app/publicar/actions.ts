@@ -8,6 +8,7 @@ import { youtubeIdFromUrl } from "@/lib/data";
 import { hashPassword, normalizeEmail, passwordProblem, verifyPassword } from "@/lib/panel/auth-core";
 import { parseScore, plainTextToBlocks, prLocalToIso } from "@/lib/panel/format";
 import { getPanelPost } from "@/lib/panel/queries";
+import { isPosition } from "@/lib/positions";
 import { clientIp, createLimiter } from "@/lib/rate-limit";
 import { isSitePath } from "@/lib/store";
 import {
@@ -300,7 +301,7 @@ export async function saveGame(_prev: FormState, form: FormData): Promise<FormSt
   if ((leonesScore == null) !== (opponentScore == null)) return { error: "Escribe ambos marcadores, o deja los dos vacíos." };
 
   try {
-    const { client, user } = await writer();
+    const { client, user } = await writer({ admin: true });
     if (id) await expectType(client, id, "game");
     await expectType(client, opponentId, "team");
     const set: Record<string, unknown> = { opponent: { _type: "reference", _ref: opponentId }, date, home };
@@ -325,7 +326,7 @@ export async function saveGame(_prev: FormState, form: FormData): Promise<FormSt
 
 export async function deleteGame(form: FormData) {
   const id = str(form, "id");
-  const { client, user } = await writer();
+  const { client, user } = await writer({ admin: true });
   if (!(await isType(client, id, "game"))) failed("juegos", NOT_FOUND);
   const label = await client.fetch<string | null>(`*[_id == $id][0].opponent->name`, { id });
   const pinned = await client.fetch<string | null>(`*[_id == "siteSettings"][0].nextGame._ref`);
@@ -340,7 +341,7 @@ export async function deleteGame(form: FormData) {
 export async function setNextGame(_prev: FormState, form: FormData): Promise<FormState> {
   const gameId = str(form, "nextGameId");
   try {
-    const { client, user } = await writer();
+    const { client, user } = await writer({ admin: true });
     if (gameId) await expectType(client, gameId, "game");
     await client.createIfNotExists({ _id: "siteSettings", _type: "siteSettings" });
     const patch = client.patch("siteSettings");
@@ -379,7 +380,7 @@ export async function saveStandings(_prev: FormState, form: FormData): Promise<F
     clean.push({ _key: `r${i}${randomUUID().slice(0, 6)}`, _type: "standingsRow", team: { _type: "reference", _ref: r.teamId }, w, l, diff });
   }
   try {
-    const { client, user } = await writer();
+    const { client, user } = await writer({ admin: true });
     await expectType(client, tableId, "standingsTable");
     for (const row of clean) await expectType(client, row.team._ref, "team");
     const name = await client.fetch<string | null>(`*[_id == $id][0].name`, { id: tableId });
@@ -403,8 +404,10 @@ export async function savePlayer(_prev: FormState, form: FormData): Promise<Form
   // "00" is its own jersey number: saved as 0 with the doubleZero flag.
   const doubleZero = numberRaw === "00";
   const birthDate = str(form, "birthDate");
+  const position = str(form, "position");
   if (!name) return { error: "El nombre es obligatorio." };
   if (number != null && (!Number.isInteger(number) || number < 0 || number > 99)) return { error: "El número debe ser un entero del 0 al 99." };
+  if (position && !isPosition(position)) return { error: "Escoge una posición de la lista." };
   if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return { error: "La fecha de nacimiento no es válida." };
 
   try {
@@ -420,13 +423,12 @@ export async function savePlayer(_prev: FormState, form: FormData): Promise<Form
     const unset: string[] = [];
     const optional: Record<string, unknown> = {
       number,
-      position: str(form, "position"),
+      position,
       height: str(form, "height"),
       weight: str(form, "weight"),
       birthDate,
       hometown: str(form, "hometown"),
       nationality: str(form, "nationality"),
-      college: str(form, "college"),
     };
     for (const [k, v] of Object.entries(optional)) {
       if (v === "" || v == null) unset.push(k);

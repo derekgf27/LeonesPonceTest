@@ -165,7 +165,10 @@ export function CiudadScoreboard({
             <div className="lg:col-span-6 lg:pl-10">
               <h3 className="mb-4 flex items-baseline justify-between gap-3 font-heritage text-xs tracking-[0.28em] uppercase sm:text-[0.8125rem]">
                 {past ? <Tx es={`Posiciones finales ${pastSeason}`} en={`${pastSeason} final standings`} /> : <T k="standings" />}
-                <span className="shrink-0 font-sans text-sm font-bold tracking-[0.14em] whitespace-nowrap">{table.name}</span>
+                {/* The name only matters when there is more than one group. */}
+                {standings.filter((t) => t.rows.length > 0).length > 1 ? (
+                  <span className="shrink-0 font-sans text-sm font-bold tracking-[0.14em] whitespace-nowrap">{table.name}</span>
+                ) : null}
               </h3>
               <RuledStandings table={table} />
             </div>

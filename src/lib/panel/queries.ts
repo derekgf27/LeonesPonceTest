@@ -175,13 +175,12 @@ export type PanelPlayer = {
   birthDate: string | null;
   hometown: string | null;
   nationality: string | null;
-  college: string | null;
   photoUrl: string | null;
 };
 
 const PLAYER_FIELDS = `{
   _id, name, "slug": slug.current, number, "doubleZero": coalesce(doubleZero, false), position, "isImport": coalesce(isImport, false), "active": active != false,
-  height, weight, birthDate, hometown, nationality, college, "photoUrl": photo.asset->url
+  height, weight, birthDate, hometown, nationality, "photoUrl": photo.asset->url
 }`;
 
 export async function listPanelPlayers() {

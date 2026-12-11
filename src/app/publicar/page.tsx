@@ -80,8 +80,9 @@ const SECTIONS = [
   ["actividad", "Actividad"],
   ["cuenta", "Mi cuenta"],
 ] as const;
-// Sponsors (contracts), inquiries (people's contact details, sales leads) and the activity log are for admins.
-const ADMIN_ONLY = new Set<string>(["auspiciadores", "solicitudes", "usuarios", "actividad"]);
+// Games and standings (both come from BSN, so there is little to edit), sponsors (contracts), inquiries (people's
+// contact details, sales leads) and the activity log are for admins.
+const ADMIN_ONLY = new Set<string>(["juegos", "posiciones", "auspiciadores", "solicitudes", "usuarios", "actividad"]);
 
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("es-PR", { timeZone: "America/Puerto_Rico", ...opts }).format(new Date(iso)).replace(/[  ]/g, " ");
@@ -388,11 +389,8 @@ async function GamesSection({ sp }: { sp: Search }) {
       </section>
 
       <p className="mb-3 text-sm text-ink/80">
-        Toca <strong>Editar</strong> para poner el marcador final después de cada juego. La tabla se actualiza en{" "}
-        <Link href="/publicar?s=posiciones" className="font-semibold underline">
-          Posiciones
-        </Link>
-        .
+        Las fechas, los marcadores y las posiciones llegan solos del BSN. Aquí puedes añadir la transmisión, o un juego que el BSN todavía no
+        tenga.
       </p>
       <ul className="divide-y divide-ink/20 border-y-[3px] border-ink">
         {games.map((g) => {
@@ -492,7 +490,8 @@ async function StandingsSection() {
     <>
       <SectionTitle>Posiciones</SectionTitle>
       <p className="mb-8 max-w-2xl text-ink/80">
-        Pon los equipos en el orden de la tabla y actualiza ganados (G), perdidos (P) y diferencial (Dif). Los cambios salen en el sitio al guardar.
+        El sitio toma las posiciones del BSN y se actualizan solas, así que no hay que llenarlas aquí. Esta tabla es un respaldo: solo sale en
+        el sitio si la página del BSN no está disponible.
       </p>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-14">
         {tables.map((t) => (
@@ -531,7 +530,6 @@ async function RosterSection({ sp }: { sp: Search }) {
               birthDate: p?.birthDate ?? "",
               hometown: p?.hometown ?? "",
               nationality: p?.nationality ?? "",
-              college: p?.college ?? "",
               photoUrl: p?.photoUrl ?? null,
             }}
           />
@@ -839,8 +837,8 @@ async function AccountsSection({ user }: { user: PanelUser }) {
             ) : null}
           </ul>
           <p className="mt-4 text-sm text-ink/75">
-            <strong>Editores</strong> publican noticias, juegos, posiciones, roster, anuncio y media. <strong>Administradores</strong> además
-            manejan auspiciadores, solicitudes, la actividad y estas cuentas. Desactivar una cuenta la saca del panel al instante, sin borrar su historial.
+            <strong>Editores</strong> publican noticias, roster, anuncio y media. <strong>Administradores</strong> además
+            manejan juegos, posiciones, auspiciadores, solicitudes, la actividad y estas cuentas. Desactivar una cuenta la saca del panel al instante, sin borrar su historial.
           </p>
         </div>
         <section aria-labelledby="new-account" className="border-[3px] border-ink bg-white p-5 sm:p-8">

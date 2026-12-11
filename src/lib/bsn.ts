@@ -15,6 +15,7 @@ import {
   parseBsnRecord,
   parseBsnRoster,
   parseBsnSchedule,
+  parseBsnStandings,
   parseBsnPlayerLines,
   parseBsnTeamSeason,
   parseBsnTeamSeasonStats,
@@ -25,6 +26,7 @@ import {
   type BsnPlayerLine,
   type BsnRosterEntry,
   type BsnScheduleGame,
+  type BsnStandingsTable,
   type BsnTeamSeasonStats,
 } from "@/lib/bsn-parse";
 
@@ -33,6 +35,7 @@ export const BSN_ORIGIN = "https://www.bsnpr.com";
 const TEAM_PATH = "/equipos/franquicias/ponce";
 /** The Leones team page; its "Últimos resultados" strip lists recent games, newest first. */
 const RESULTS_PATH = "/equipos/pon";
+const STANDINGS_PATH = "/posiciones";
 
 async function fetchBsn(path: string): Promise<string | null> {
   try {
@@ -98,6 +101,15 @@ export async function getBsnRecord(): Promise<BsnRecord | null> {
   cacheTag("bsn");
   const html = await fetchBsn(RESULTS_PATH);
   return html ? parseBsnRecord(html) : null;
+}
+
+/** The league standings on BSN, one table per group. Empty if BSN can't be reached. */
+export async function getBsnStandings(): Promise<BsnStandingsTable[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("bsn");
+  const html = await fetchBsn(STANDINGS_PATH);
+  return html ? parseBsnStandings(html) : [];
 }
 
 /** The Leones' recent finished games on BSN with box scores, newest first (up to 5). Empty if BSN can't be reached. */
