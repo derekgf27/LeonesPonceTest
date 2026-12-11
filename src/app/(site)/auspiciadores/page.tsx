@@ -78,14 +78,14 @@ export default async function AuspiciadoresPage() {
         aria-labelledby="deck-title"
         className="cd-dark bg-ink text-bone"
       >
-        <div className="container-x grid gap-10 py-12 lg:grid-cols-12 lg:items-center lg:gap-14 lg:py-20">
+        <div className="container-x grid grid-cols-[minmax(0,1fr)] gap-10 py-12 lg:grid-cols-12 lg:items-center lg:gap-14 lg:py-20">
           <div className="lg:col-span-6">
             <p className="text-sm font-bold tracking-[0.14em] text-bone/85 uppercase">
               <Tx es="Auspicios · Temporada 80" en="Sponsorships · Season 80" />
             </p>
             <h1
               id="deck-title"
-              className="cd-rise mt-3 font-wordmark text-[clamp(2.75rem,10vw,5rem)] leading-[0.85] tracking-[-0.02em] uppercase lg:text-[clamp(2.25rem,3.7vw,4.25rem)]"
+              className="cd-rise mt-3 font-wordmark text-[clamp(2rem,10vw,5rem)] leading-[0.85] tracking-[-0.02em] uppercase lg:text-[clamp(2.25rem,3.7vw,4.25rem)]"
             >
               <Tx
                 es="Presentación de auspicios 2027"

@@ -61,7 +61,7 @@ export function CiudadHeading({
       </div>
       <div
         className={clsx(
-          "mt-1 flex flex-wrap items-end justify-between gap-x-8 gap-y-4",
+          "mt-2.5 flex flex-wrap items-end sm:mt-1 justify-between gap-x-8 gap-y-4",
           rule && "border-b pb-4",
           rule && (onCrimson ? "border-white/60" : "border-ink/30"),
         )}

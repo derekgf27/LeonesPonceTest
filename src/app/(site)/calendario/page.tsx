@@ -91,7 +91,7 @@ export default async function CalendarioPage() {
           // Fixed columns on phones: when the display font loads the numbers widen, and a wrapping row would jump.
           <dl className="grid grid-cols-[repeat(3,auto)] justify-start gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10">
             {figures.map((f) => (
-              <div key={f.es}>
+              <div key={f.es} className="flex flex-col justify-between gap-1.5">
                 <dt className="font-heritage text-xs tracking-[0.24em] uppercase sm:text-[0.8125rem]">
                   <Tx es={f.es} en={f.en} />
                 </dt>

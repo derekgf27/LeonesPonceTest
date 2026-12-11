@@ -185,10 +185,6 @@ export function ChampionshipRafter({ years, details }: { years: number[]; detail
             </div>
           </dl>
 
-          {detail && !detail.verified ? (
-            <p className="mt-4 text-center text-sm text-ink/80">{t.ciudad.unconfirmedNote}</p>
-          ) : null}
-
           {detail?.roster && detail.roster.players.length > 0 ? (
             <div className="mt-8">
               <div className="flex justify-center">
@@ -197,11 +193,12 @@ export function ChampionshipRafter({ years, details }: { years: number[]; detail
                   aria-expanded={rosterOpen}
                   aria-controls={rosterId}
                   onClick={() => setRosterOpen((o) => !o)}
-                  className="inline-flex min-h-12 items-center gap-3 border-2 border-ink px-6 text-sm font-bold tracking-[0.12em] uppercase transition hover:bg-ink hover:text-bone"
+                  className="inline-flex min-h-12 items-center gap-2 border-2 border-ink px-3 text-sm whitespace-nowrap sm:gap-3 sm:px-6 font-bold tracking-[0.12em] uppercase transition hover:bg-ink hover:text-bone"
                 >
                   {rosterOpen ? t.ciudad.hideRoster : t.ciudad.showRoster}
                   <span className="font-display text-base tracking-normal tabular-nums">
-                    ({detail.roster.players.length} {t.ciudad.players})
+                    ({detail.roster.players.length}
+                    <span className="max-sm:sr-only"> {t.ciudad.players}</span>)
                   </span>
                   <ChevronDown aria-hidden className={clsx("size-4 transition-transform", rosterOpen && "rotate-180")} />
                 </button>

@@ -130,7 +130,7 @@ export function CiudadScoreboard({
             <div className="mt-10 grid gap-8 sm:grid-cols-[auto_1fr] sm:items-end">
               {record.w + record.l > 0 ? (
                 <div>
-                  <p className="font-heritage text-xs tracking-[0.28em] uppercase sm:text-[0.8125rem]">
+                  <p className="mb-2.5 font-heritage text-xs tracking-[0.28em] uppercase sm:text-[0.8125rem]">
                     {past ? <Tx es={`Récord final ${pastSeason}`} en={`${pastSeason} final record`} /> : <T k="record" />}
                   </p>
                   <p className="font-display text-[clamp(4.5rem,12vw,7.5rem)] leading-[0.8] tabular-nums">
@@ -165,7 +165,7 @@ export function CiudadScoreboard({
             <div className="lg:col-span-6 lg:pl-10">
               <h3 className="mb-4 flex items-baseline justify-between gap-3 font-heritage text-xs tracking-[0.28em] uppercase sm:text-[0.8125rem]">
                 {past ? <Tx es={`Posiciones finales ${pastSeason}`} en={`${pastSeason} final standings`} /> : <T k="standings" />}
-                <span className="font-sans text-sm font-bold tracking-[0.14em]">{table.name}</span>
+                <span className="shrink-0 font-sans text-sm font-bold tracking-[0.14em] whitespace-nowrap">{table.name}</span>
               </h3>
               <RuledStandings table={table} />
             </div>

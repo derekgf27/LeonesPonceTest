@@ -530,7 +530,7 @@ function GameRow({ game, upcoming }: { game: Game; upcoming: boolean }) {
           </span>
           {game.opponent.name}
         </p>
-        <p className="truncate text-sm text-ink/75">
+        <p className="text-sm text-ink/75 sm:truncate">
           {[game.phase, game.venue, game.broadcast].filter(Boolean).join(" · ")}
         </p>
       </div>

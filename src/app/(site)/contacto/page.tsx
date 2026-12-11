@@ -55,8 +55,8 @@ export default async function ContactoPage() {
               <PhoneIcon className="size-5" />
             </span>
             <span>
-              <span className={`block ${label}`}><Tx es="Teléfono" en="Phone" /></span>
-              <span className="font-display text-5xl leading-none group-hover:underline group-hover:decoration-crimson group-hover:decoration-2 group-hover:underline-offset-4">
+              <span className={`mb-1.5 block ${label}`}><Tx es="Teléfono" en="Phone" /></span>
+              <span className="font-display text-[clamp(2.25rem,11vw,3rem)] leading-none whitespace-nowrap group-hover:underline group-hover:decoration-crimson group-hover:decoration-2 group-hover:underline-offset-4">
                 {settings.phone}
               </span>
             </span>

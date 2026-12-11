@@ -107,11 +107,11 @@ export function TeamComparison({ us, them }: { us: BsnGameTeam; them: BsnGameTea
       <tbody>
         {rows.map((row, i) => (
           <tr key={i} className="border-b border-ink/20">
-            <td className="py-2.5 text-left font-semibold">{row.get(t(us))}</td>
+            <td className="py-2.5 text-left font-semibold whitespace-nowrap max-sm:text-[0.9375rem]">{row.get(t(us))}</td>
             <th scope="row" className="px-2 py-2.5 text-center text-sm font-normal text-ink/80">
               {row.label}
             </th>
-            <td className="py-2.5 text-right font-semibold">{row.get(t(them))}</td>
+            <td className="py-2.5 text-right font-semibold whitespace-nowrap max-sm:text-[0.9375rem]">{row.get(t(them))}</td>
           </tr>
         ))}
       </tbody>
@@ -150,18 +150,19 @@ export function TeamBoxTable({ team, ours, slugs = {} }: { team: BsnGameTeam; ou
       tabIndex={0}
       className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"
     >
-      <table className="w-full min-w-[46rem] border-collapse text-left tabular-nums">
+      <table className="w-full min-w-[40rem] border-collapse sm:min-w-[46rem] text-left tabular-nums">
         <caption id={`box-${team.code}`} className="mb-3 text-left font-wordmark text-3xl uppercase">
-          <span className={ours ? "text-crimson" : undefined}>{team.name}</span>
+          {/* Phones: as wide as the screen and fixed while the table scrolls, so a long name wraps instead of being cut off. */}
+          <span className={clsx("max-sm:sticky max-sm:left-0 max-sm:block max-sm:w-[calc(100vw-2.5rem)] max-sm:leading-tight", ours && "text-crimson")}>{team.name}</span>
         </caption>
         <thead>
           <tr className={clsx(HEAD, "border-y-[3px] border-ink")}>
-            <th scope="col" className="w-10 py-2.5 pr-2">#</th>
+            <th scope="col" className="w-8 py-2.5 pr-2 sm:w-10">#</th>
             <th scope="col" className="sticky left-0 bg-bone py-2.5 pr-3">
               <Tx es="Jugador" en="Player" />
             </th>
             {COLS.map((c) => (
-              <th key={c.key} scope="col" className="px-1.5 py-2.5 text-right">
+              <th key={c.key} scope="col" className="px-1.5 py-2.5 text-right whitespace-nowrap">
                 <abbr title={c.title.es} className="no-underline">
                   <Tx es={c.es} en={c.en} />
                 </abbr>
@@ -173,19 +174,19 @@ export function TeamBoxTable({ team, ours, slugs = {} }: { team: BsnGameTeam; ou
           {players.map((p, i) => (
             <tr key={p.id ?? `${p.name}-${i}`} className={clsx("border-b border-ink/20", !p.played && "text-ink/70")}>
               <td className="py-2 pr-2 font-display text-lg">{p.number ?? ""}</td>
-              <th scope="row" className="sticky left-0 bg-bone py-2 pr-3 font-semibold whitespace-nowrap">
+              <th scope="row" className="sticky left-0 bg-bone py-2 pr-2 leading-tight font-semibold max-sm:w-32 max-sm:min-w-32 max-sm:text-[0.9375rem] sm:pr-3 sm:whitespace-nowrap">
                 {slugs[p.name] ? (
-                  <Link href={`/equipo/${slugs[p.name]}`} className="underline-offset-4 hover:underline">
+                  <Link href={`/equipo/${slugs[p.name]}`} className="-my-2 inline-block py-2 underline-offset-4 hover:underline">
                     {p.name}
                   </Link>
                 ) : (
                   p.name
                 )}
-                {p.position ? <span className="ml-1.5 text-xs font-normal text-ink/70">{p.position}</span> : null}
+                {p.position ? <span className="ml-1.5 text-xs font-normal text-ink/70 max-sm:hidden">{p.position}</span> : null}
               </th>
               {p.played ? (
                 COLS.map((c) => (
-                  <td key={c.key} className={clsx("px-1.5 py-2 text-right", c.key === "pts" && "font-bold")}>
+                  <td key={c.key} className={clsx("px-1.5 py-2 text-right whitespace-nowrap", c.key === "pts" && "font-bold")}>
                     {c.get(p.line)}
                   </td>
                 ))
@@ -204,7 +205,7 @@ export function TeamBoxTable({ team, ours, slugs = {} }: { team: BsnGameTeam; ou
               <Tx es="Totales" en="Totals" />
             </th>
             {COLS.map((c) => (
-              <td key={c.key} className="px-1.5 py-2.5 text-right">
+              <td key={c.key} className="px-1.5 py-2.5 text-right whitespace-nowrap">
                 {c.key === "min" || c.key === "pm" ? "" : c.get(team.totals)}
               </td>
             ))}

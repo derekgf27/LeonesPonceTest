@@ -28,9 +28,21 @@ export async function generateMetadata({ params }: PageProps<"/juegos/marcador/[
 
 export default function BoxScorePage({ params }: PageProps<"/juegos/marcador/[gameId]">) {
   return (
-    <Suspense fallback={<div className="container-x h-96 animate-pulse py-16" aria-busy />}>
+    <Suspense fallback={<Loading />}>
       <BoxScore params={params} />
     </Suspense>
+  );
+}
+
+/** The first visit to a game waits for BSN's numbers, which can take a few seconds: say so instead of showing an empty page. */
+function Loading() {
+  return (
+    <div role="status" className="container-x grid min-h-[60svh] place-content-center justify-items-center gap-4 py-16 text-center">
+      <Image src="/brand/logo-mascot.png" alt="" width={56} height={60} className="h-16 w-auto motion-safe:animate-pulse" />
+      <p className="font-wordmark text-2xl uppercase">
+        <Tx es="Buscando el box score…" en="Getting the box score…" />
+      </p>
+    </div>
   );
 }
 

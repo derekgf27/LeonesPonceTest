@@ -4,7 +4,7 @@
  *
  * Accuracy rules:
  * - Opponent and series result are PRELIMINARY until the club confirms them
- *   (`verified: false` shows an "en revisión con el club" note on the site).
+ *   (`verified: false` = not confirmed by the club yet; kept for reference, not shown on the site).
  * - Only list a Finals MVP or coach once verified. Never invent either.
  * - Coaches for 1952 and 1954 come from the club document "Rosters Campeonatos.doc"; the rest from the
  *   club's championships list (Dec 2026). 1954 is Joe Thornton (confirmed by the club).

@@ -94,7 +94,7 @@ export function LegacyStats({ stats, ruled = true, className }: { stats: LegacyS
         <div
           key={stat.label}
           className={
-            "flex flex-col-reverse gap-2 border-ink/30 py-6 pr-4 " +
+            "flex flex-col-reverse justify-end gap-2 border-ink/30 py-6 pr-4 " +
             (ruled ? "border-b " : "") +
             (i % 2 === 1 ? "pl-4 border-l lg:pl-6 " : "lg:pl-6 ") +
             (i > 0 ? "lg:border-l" : "lg:pl-0")
