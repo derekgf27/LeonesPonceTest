@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,7 +11,8 @@ import { CategoryLabel, LocalDate, Tx } from "@/components/ciudad/T";
 import { RichText } from "@/components/ui/RichText";
 import { getPlayers, getPost, getPosts, getProducts } from "@/lib/data";
 import { cleanLegacyHtml, excerptRepeatsBody, firstParagraphText } from "@/lib/html";
-import { SHARE_IMAGE, shareImage } from "@/lib/share-image";
+import { imageSize, SHARE_IMAGE, shareImage } from "@/lib/share-image";
+import { ShareBar } from "@/components/ciudad/ShareBar";
 import { formatPrice, shopPath } from "@/lib/store";
 import { articleJsonLd, JsonLd } from "@/lib/structured-data";
 
@@ -66,6 +68,7 @@ async function ArticleContent({ params }: { params: PageProps<"/noticias/[slug]"
   const mentioned = players.filter((p) => post.playerSlugs.includes(p.slug));
   const jersey = mentioned.find((p) => p.jersey)?.jersey ?? products.find((p) => p.spotlight) ?? null;
   const more = latest.filter((p) => p.slug !== post.slug).slice(0, 3);
+  const heroSize = post.image ? imageSize(post.image) : null;
 
   return (
     <>
@@ -101,15 +104,30 @@ async function ArticleContent({ params }: { params: PageProps<"/noticias/[slug]"
             </p>
           ) : null}
 
+          <ShareBar path={`/noticias/${post.slug}`} title={post.title} />
+
           {post.image ? (
             <figure className="cd-reveal mt-10">
-              <div className="relative aspect-[16/9] border border-ink p-1.5">
+              {/* The frame takes the image's own shape (centred, at most 70% of the screen tall), so a square or
+                  vertical graphic isn't shown on wide blurred sides. Unknown sizes keep the 16:9 frame. */}
+              <div
+                className={clsx("relative mx-auto border border-ink p-1.5", !heroSize && "aspect-[16/9]")}
+                style={
+                  heroSize
+                    ? {
+                        aspectRatio: `${heroSize.width} / ${heroSize.height}`,
+                        width: `min(100%, calc(70svh * ${(heroSize.width / heroSize.height).toFixed(4)}))`,
+                      }
+                    : undefined
+                }
+              >
                 <DuoImage
                   src={post.image}
                   alt={post.imageAlt ?? post.title}
                   sizes="(min-width: 1280px) 1216px, 100vw"
                   quality={90}
                   className="size-full"
+                  whole
                 />
               </div>
             </figure>
@@ -117,8 +135,9 @@ async function ArticleContent({ params }: { params: PageProps<"/noticias/[slug]"
           <div className="mt-8 cd-rule-double" />
         </header>
 
-        <div className="container-x grid gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16 lg:py-16">
-          <div className="prose-leones max-w-3xl">
+        {/* With the store box the text keeps a column beside it; without it (store closed) the text uses the page width. */}
+        <div className={clsx("container-x grid gap-12 py-12 lg:py-16", jersey && "lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-16")}>
+          <div className={clsx("prose-leones", jersey ? "max-w-3xl" : "prose-wide max-w-5xl")}>
             {post.body?.length ? (
               <RichText value={post.body} />
             ) : post.html ? (

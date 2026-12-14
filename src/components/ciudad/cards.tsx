@@ -36,6 +36,7 @@ export function StoryCard({ post, lead = false }: { post: PostSummary; lead?: bo
               quality={lead ? 75 : 60}
               preload={lead}
               className="size-full"
+              whole
             />
           </div>
         ) : (

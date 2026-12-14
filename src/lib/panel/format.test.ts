@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocksToPlainText, isoToPrLocal, parseScore, plainTextToBlocks, prLocalToIso } from "./format";
+import { blocksToPlainText, isoToPrLocal, parseScore, plainTextToBlocks, prLocalToIso, splitLineBreaks } from "./format";
 
 describe("Puerto Rico date inputs", () => {
   it("reads a datetime-local value as PR time", () => {
@@ -42,5 +42,28 @@ describe("parseScore", () => {
     expect(parseScore("88")).toBe(88);
     expect(parseScore("-3")).toBeNaN();
     expect(parseScore("8.5")).toBeNaN();
+  });
+});
+
+describe("splitLineBreaks", () => {
+  const span = (text: string, marks: string[] = []) => ({ _type: "span", _key: text.slice(0, 3), text, marks });
+  it("turns each line of a plain paragraph into its own paragraph", () => {
+    const out = splitLineBreaks([{ _type: "block", _key: "a", style: "normal", markDefs: [], children: [span("Uno.\nDos.\n\nTres.")] }]);
+    expect(out.map((b) => b.children.map((c) => c.text).join(""))).toEqual(["Uno.", "Dos.", "Tres."]);
+    expect(new Set(out.map((b) => b._key)).size).toBe(3);
+  });
+  it("keeps bold text in the right line", () => {
+    const out = splitLineBreaks([{ _type: "block", _key: "a", style: "normal", markDefs: [], children: [span("Hola "), span("fuerte", ["strong"]), span(".\nSegunda")] }]);
+    expect(out.map((b) => b.children.map((c) => c.text).join(""))).toEqual(["Hola fuerte.", "Segunda"]);
+    expect(out[0]!.children[1]!.marks).toEqual(["strong"]);
+  });
+  it("leaves headings, lists, images and single-line paragraphs alone", () => {
+    const blocks = [
+      { _type: "block", _key: "h", style: "h2", children: [span("A\nB")] },
+      { _type: "block", _key: "l", style: "normal", listItem: "bullet", children: [span("A\nB")] },
+      { _type: "image", _key: "i" },
+      { _type: "block", _key: "p", style: "normal", children: [span("Una línea.")] },
+    ];
+    expect(splitLineBreaks(blocks)).toEqual(blocks);
   });
 });

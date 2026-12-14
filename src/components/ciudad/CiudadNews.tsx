@@ -42,6 +42,7 @@ export function CiudadNews({ posts }: { posts: PostSummary[] }) {
                   alt={featured.imageAlt ?? featured.title}
                   sizes="(min-width: 1280px) 720px, (min-width: 1024px) 58vw, 92vw"
                   className="size-full"
+                  whole
                 />
                 <span className="cd-stamp absolute top-4 left-4 z-10 bg-bone text-ink">
                   <T k="cover" />

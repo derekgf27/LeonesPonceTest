@@ -13,6 +13,7 @@ import { seasonState, type SeasonState } from "@/lib/offseason";
 import { mergeSeasonGames, teamFor } from "@/lib/season-games";
 import { getAcSportsProducts, withAcSportsPrices, type PickedProduct } from "@/lib/acsports";
 import { isSitePath } from "@/lib/store";
+import { splitLineBreaks } from "@/lib/panel/format";
 import {
   getBsnGame,
   getBsnPlayer,
@@ -313,7 +314,7 @@ export async function getPost(slug: string): Promise<Post | null> {
       "body": body[]{..., _type == "image" => {..., "url": asset->url}}, "html": legacyHtml}`,
     { slug },
   );
-  return post && { ...post, body: post.body ?? null, html: post.html ?? null };
+  return post && { ...post, body: post.body ? splitLineBreaks(post.body) : null, html: post.html ?? null };
 }
 
 export async function getPostsForPlayer(

@@ -71,3 +71,32 @@ export function parseScore(value: FormDataEntryValue | null): number | null {
   const n = Number(s);
   return Number.isInteger(n) && n >= 0 && n < 400 ? n : Number.NaN;
 }
+
+type LooseBlock = { _type?: string; _key?: string; style?: string; listItem?: string; children?: { _type?: string; _key?: string; text?: string }[] };
+
+/**
+ * Story text typed with single line breaks shows each line as its own paragraph, with the usual space between.
+ * Only plain paragraphs are split (not headings, lists or quotes); the saved text is unchanged.
+ */
+export function splitLineBreaks<T>(blocks: T[]): T[] {
+  return blocks.flatMap((raw) => {
+    const b = raw as LooseBlock;
+    const plain = b?._type === "block" && (b.style ?? "normal") === "normal" && !b.listItem && Array.isArray(b.children);
+    if (!plain || !b.children!.some((c) => c?._type === "span" && c.text?.includes("\n"))) return [raw];
+    const out: NonNullable<LooseBlock["children"]>[] = [[]];
+    b.children!.forEach((c, i) => {
+      if (c?._type !== "span" || !c.text?.includes("\n")) {
+        out.at(-1)!.push(c);
+        return;
+      }
+      c.text.split(/\n+/).forEach((piece, j) => {
+        if (j > 0) out.push([]);
+        if (piece) out.at(-1)!.push({ ...c, _key: `${c._key ?? i}-${j}`, text: piece });
+      });
+    });
+    return out
+      .map((children) => children.filter((c) => c?._type !== "span" || c.text?.trim()))
+      .filter((children) => children.length > 0)
+      .map((children, k) => ({ ...b, _key: `${b._key ?? "b"}-${k}`, children }) as T);
+  });
+}

@@ -159,6 +159,13 @@
 .prose-leones p {
   @apply my-5;
 }
+/* Full-width story text (no store box beside it): a size up, so lines stay comfortable to read. */
+@media (min-width: 64rem) {
+  .prose-leones.prose-wide {
+    font-size: var(--text-xl);
+    line-height: 1.65;
+  }
+}
 .prose-leones > p:first-of-type::first-letter {
   float: left;
   margin: 0.06em 0.12em 0 0;

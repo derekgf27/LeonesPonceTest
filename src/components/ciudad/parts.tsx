@@ -82,7 +82,11 @@ export function CiudadHeading({
   );
 }
 
-/** Full-colour photo filling its parent (slight zoom on hover/focus). Parent decides the shape. */
+/**
+ * Full-colour photo filling its parent (slight zoom on hover/focus). Parent decides the shape.
+ * `whole`: never crop. The full image sits on a blurred copy of itself, so a square or tall graphic
+ * (most news art is made for Instagram) fits a wide frame without losing its text or faces.
+ */
 export function DuoImage({
   src,
   alt,
@@ -91,6 +95,7 @@ export function DuoImage({
   imgClassName,
   quality = 75,
   preload = false,
+  whole = false,
 }: {
   src: string;
   alt: string;
@@ -100,10 +105,23 @@ export function DuoImage({
   quality?: 60 | 75 | 90;
   /** Above-the-fold hero image: fetch early instead of lazy. */
   preload?: boolean;
+  whole?: boolean;
 }) {
   return (
     <div className={clsx("cd-duo", className)}>
-      <Image src={src} alt={alt} fill sizes={sizes} quality={quality} preload={preload} className={clsx("object-cover", imgClassName)} />
+      {whole ? (
+        // Tiny and blurred: only its colours show, so it costs almost nothing to load.
+        <Image src={src} alt="" aria-hidden fill sizes="96px" quality={60} className="scale-125 object-cover opacity-70 blur-2xl" />
+      ) : null}
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes={sizes}
+        quality={quality}
+        preload={preload}
+        className={clsx(whole ? "object-contain" : "object-cover", imgClassName)}
+      />
     </div>
   );
 }
