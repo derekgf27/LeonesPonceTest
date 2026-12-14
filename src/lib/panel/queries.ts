@@ -239,6 +239,27 @@ export async function getPanelSettings() {
   );
 }
 
+export type PanelSiteSettings = {
+  storeOpen: boolean;
+  ticketsUrl: string | null;
+  contactEmail: string | null;
+  phone: string | null;
+  address: string | null;
+  facebook: string | null;
+  instagram: string | null;
+  x: string | null;
+  youtube: string | null;
+};
+
+/** What the Configuración section edits, as saved (empty fields fall back to the site's built-in values). */
+export async function getPanelSiteSettings() {
+  const client = getWriteClient();
+  if (!client) return null;
+  return client.fetch<PanelSiteSettings | null>(
+    `*[_id == "siteSettings"][0]{ "storeOpen": storeOpen == true, ticketsUrl, contactEmail, phone, address, facebook, instagram, x, youtube }`,
+  );
+}
+
 export async function listPanelMedia() {
   const client = getWriteClient();
   if (!client) return [];

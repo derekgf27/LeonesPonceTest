@@ -9,7 +9,7 @@ import { CloseIcon, MenuIcon } from "@/components/icons";
 const GROUPS = [
   { title: "Publicar", keys: ["noticias", "anuncio", "media"] },
   { title: "Equipo", keys: ["plantel"] },
-  { title: "Administración", keys: ["solicitudes", "juegos", "posiciones", "auspiciadores", "usuarios", "actividad"] },
+  { title: "Administración", keys: ["solicitudes", "juegos", "posiciones", "auspiciadores", "usuarios", "actividad", "configuracion"] },
   { title: "Cuenta", keys: ["cuenta"] },
 ];
 

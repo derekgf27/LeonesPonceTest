@@ -19,6 +19,7 @@ import { PanelAlert } from "@/components/panel/Alert";
 import { PanelHeader } from "@/components/panel/PanelHeader";
 import {
   AnnouncementForm,
+  SiteSettingsForm,
   ChangeOwnPasswordForm,
   CreateAccountForm,
   DeleteButton,
@@ -44,6 +45,7 @@ import {
   getPanelPlayer,
   getPanelPost,
   getPanelSettings,
+  getPanelSiteSettings,
   getPanelSponsor,
   listActivity,
   listInquiries,
@@ -78,11 +80,12 @@ const SECTIONS = [
   ["media", "Media"],
   ["usuarios", "Usuarios"],
   ["actividad", "Actividad"],
+  ["configuracion", "Configuración"],
   ["cuenta", "Mi cuenta"],
 ] as const;
 // Games and standings (both come from BSN, so there is little to edit), sponsors (contracts), inquiries (people's
 // contact details, sales leads) and the activity log are for admins.
-const ADMIN_ONLY = new Set<string>(["juegos", "posiciones", "auspiciadores", "solicitudes", "usuarios", "actividad"]);
+const ADMIN_ONLY = new Set<string>(["juegos", "posiciones", "auspiciadores", "solicitudes", "usuarios", "actividad", "configuracion"]);
 
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("es-PR", { timeZone: "America/Puerto_Rico", ...opts }).format(new Date(iso)).replace(/[  ]/g, " ");
@@ -183,6 +186,8 @@ async function Panel({ searchParams }: { searchParams: Promise<Search> }) {
           <AnnouncementSection />
         ) : section === "media" ? (
           <MediaSection />
+        ) : section === "configuracion" ? (
+          <SettingsSection />
         ) : (
           <NewsSection sp={sp} />
         )}
@@ -431,6 +436,33 @@ async function GamesSection({ sp }: { sp: Search }) {
 
 /* ---------- Anuncio ---------- */
 
+async function SettingsSection() {
+  const s = await getPanelSiteSettings();
+  return (
+    <>
+      <SectionTitle>Configuración</SectionTitle>
+      <div className="max-w-3xl">
+        <p className="mb-8 text-ink/80">
+          La tienda, el enlace de boletos y los datos de contacto que salen en todo el sitio. Los cambios salen en el sitio al guardar.
+        </p>
+        <SiteSettingsForm
+          values={{
+            storeOpen: s?.storeOpen ?? false,
+            ticketsUrl: s?.ticketsUrl ?? "",
+            contactEmail: s?.contactEmail ?? "",
+            phone: s?.phone ?? "",
+            address: s?.address ?? "",
+            facebook: s?.facebook ?? "",
+            instagram: s?.instagram ?? "",
+            x: s?.x ?? "",
+            youtube: s?.youtube ?? "",
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
 async function AnnouncementSection() {
   const settings = await getPanelSettings();
   const a = settings?.announcement;
@@ -497,7 +529,7 @@ async function StandingsSection() {
         {tables.map((t) => (
           <StandingsEditor key={t._id} tableId={t._id} name={t.name} rows={t.rows} teams={teams} />
         ))}
-        {tables.length === 0 ? <p className="text-ink/70">No hay tablas de posiciones. Crea una en /studio.</p> : null}
+        {tables.length === 0 ? <p className="text-ink/70">No hay tabla de respaldo. El sitio usa las posiciones del BSN.</p> : null}
       </div>
     </>
   );

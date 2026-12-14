@@ -8,6 +8,7 @@ import { youtubeIdFromUrl } from "@/lib/data";
 import { hashPassword, normalizeEmail, passwordProblem, verifyPassword } from "@/lib/panel/auth-core";
 import { parseScore, plainTextToBlocks, prLocalToIso } from "@/lib/panel/format";
 import { getPanelPost } from "@/lib/panel/queries";
+import { readSettingsForm } from "@/lib/panel/settings";
 import { isPosition } from "@/lib/positions";
 import { clientIp, createLimiter } from "@/lib/rate-limit";
 import { isSitePath } from "@/lib/store";
@@ -535,6 +536,28 @@ export async function saveAnnouncement(_prev: FormState, form: FormData): Promis
   }
   updateTag("siteSettings");
   return done("anuncio", enabled ? "Anuncio actualizado." : "Anuncio desactivado.");
+}
+
+/* ---------- site settings (admins) ---------- */
+
+export async function saveSiteSettings(_prev: FormState, form: FormData): Promise<FormState> {
+  const parsed = readSettingsForm((name) => {
+    const v = form.get(name);
+    return typeof v === "string" ? v : null;
+  }, form.get("storeOpen") === "on");
+  if ("error" in parsed) return parsed;
+  try {
+    const { client, user } = await writer({ admin: true });
+    await client.createIfNotExists({ _id: "siteSettings", _type: "siteSettings" });
+    const before = await client.fetch<boolean | null>(`*[_id == "siteSettings"][0].storeOpen`);
+    await client.patch("siteSettings").set({ ...parsed.set, storeOpen: parsed.storeOpen }).unset(parsed.unset).commit();
+    if ((before === true) !== parsed.storeOpen) await logActivity(user, parsed.storeOpen ? "Abrió la tienda" : "Cerró la tienda");
+    await logActivity(user, "Cambió la configuración");
+  } catch (e) {
+    return fail(e);
+  }
+  updateTag("siteSettings");
+  return done("configuracion", "Configuración guardada.");
 }
 
 /* ---------- media ---------- */

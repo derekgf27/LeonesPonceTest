@@ -15,6 +15,7 @@ import {
   saveGame,
   savePlayer,
   savePost,
+  saveSiteSettings,
   saveSponsor,
   saveStandings,
   setNextGame,
@@ -243,12 +244,7 @@ export function NewsForm({ values }: { values: NewsFormValues }) {
           </p>
         ) : values.richBody ? (
           <p className="mb-2 border-l-4 border-gold bg-white/60 p-3 text-sm">
-            Este texto tiene subtítulos, fotos o negritas. Si lo cambias aquí se guardará como texto simple. Para mantener
-            ese formato, edítalo en{" "}
-            <Link href="/studio" className="font-semibold underline">
-              /studio
-            </Link>
-            .
+            Este texto tiene subtítulos, fotos o negritas. Si lo cambias aquí se guardará como texto simple, sin ese formato.
           </p>
         ) : null}
         <textarea
@@ -465,6 +461,94 @@ export function AnnouncementForm({ text, href, enabled }: { text: string; href: 
       <ErrorNote error={state.error} />
       <div>
         <SubmitButton>Guardar anuncio</SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+/* ---------- site settings ---------- */
+
+export type SiteSettingsValues = {
+  storeOpen: boolean;
+  ticketsUrl: string;
+  contactEmail: string;
+  phone: string;
+  address: string;
+  facebook: string;
+  instagram: string;
+  x: string;
+  youtube: string;
+};
+
+export function SiteSettingsForm({ values }: { values: SiteSettingsValues }) {
+  const [state, action] = useActionState(saveSiteSettings, INITIAL);
+  const [open, setOpen] = useState(values.storeOpen);
+  const field = (id: keyof SiteSettingsValues, label: string, opts: { type?: string; placeholder?: string; hint?: string } = {}) => (
+    <div>
+      <label htmlFor={`cfg-${id}`} className={labelCls}>{label}</label>
+      <input
+        id={`cfg-${id}`}
+        name={id}
+        type={opts.type ?? "text"}
+        defaultValue={String(values[id])}
+        placeholder={opts.placeholder}
+        className={inputCls}
+      />
+      {opts.hint ? <p className="mt-1.5 text-sm text-ink/75">{opts.hint}</p> : null}
+    </div>
+  );
+  const group = "grid gap-6 border-t-[3px] border-ink pt-5";
+  const heading = "font-wordmark text-3xl uppercase";
+  return (
+    <form action={action} className="grid gap-12">
+      <fieldset className={group}>
+        <legend className={`${heading} float-left mb-1 w-full`}>Tienda</legend>
+        <label className="flex min-h-11 items-center gap-3">
+          <input type="checkbox" name="storeOpen" checked={open} onChange={(e) => setOpen(e.target.checked)} className="size-5 accent-crimson" />
+          <span className="font-semibold">Tienda abierta</span>
+        </label>
+        <p className={`border-l-[6px] px-4 py-3 text-sm ${open ? "border-crimson bg-white" : "border-ink/30 bg-white/60"}`}>
+          {open
+            ? "Abierta: /tienda muestra los productos y el sitio enseña las camisetas y los enlaces de compra. Solo se pueden comprar los productos que AC Sports tenga publicados."
+            : "Cerrada: /tienda dice \"Muy pronto\" y el sitio esconde los productos, las camisetas y los enlaces de compra."}
+        </p>
+      </fieldset>
+
+      <fieldset className={group}>
+        <legend className={`${heading} float-left mb-1 w-full`}>Boletos</legend>
+        {field("ticketsUrl", "Enlace de TicketPlus", {
+          type: "url",
+          placeholder: "https://ticketpluspr.com/…",
+          hint: "La página Boletos muestra esta página de TicketPlus. Solo acepta enlaces de ticketpluspr.com.",
+        })}
+      </fieldset>
+
+      <fieldset className={group}>
+        <legend className={`${heading} float-left mb-1 w-full`}>Contacto</legend>
+        <div className="grid gap-6 sm:grid-cols-2">
+          {field("contactEmail", "Email", { type: "email", hint: "Vacío: no se muestra ningún email." })}
+          {field("phone", "Teléfono", { type: "tel" })}
+        </div>
+        <div>
+          <label htmlFor="cfg-address" className={labelCls}>Dirección</label>
+          <textarea id="cfg-address" name="address" rows={2} defaultValue={values.address} className={inputCls} />
+        </div>
+      </fieldset>
+
+      <fieldset className={group}>
+        <legend className={`${heading} float-left mb-1 w-full`}>Redes sociales</legend>
+        <div className="grid gap-6 sm:grid-cols-2">
+          {field("instagram", "Instagram", { type: "url" })}
+          {field("facebook", "Facebook", { type: "url" })}
+          {field("x", "X", { type: "url" })}
+          {field("youtube", "YouTube", { type: "url" })}
+        </div>
+        <p className="text-sm text-ink/75">Si dejas el teléfono, la dirección o una red vacíos, el sitio usa los datos de siempre del club.</p>
+      </fieldset>
+
+      <ErrorNote error={state.error} />
+      <div>
+        <SubmitButton>Guardar configuración</SubmitButton>
       </div>
     </form>
   );
