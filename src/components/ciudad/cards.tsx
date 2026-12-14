@@ -2,7 +2,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { ArrowIcon } from "@/components/icons";
 import { ClawFill, DuoImage } from "@/components/ciudad/parts";
-import { isBsnPhoto } from "@/lib/bsn-parse";
+import { isSquareCutout } from "@/lib/player-photo";
 import { CategoryLabel, LocalDate, T, Tx } from "@/components/ciudad/T";
 import { TeamLogo } from "@/components/ui/TeamLogo";
 import { discountPercent } from "@/lib/ciudad";
@@ -85,7 +85,7 @@ export function PlayerArchCard({ player, sizes = "240px" }: { player: ArchPlayer
               alt={player.name}
               sizes={sizes}
               className="cd-panel absolute inset-0 bg-crimson"
-              imgClassName={isBsnPhoto(player.photo) ? "object-contain! object-bottom" : "object-top"}
+              imgClassName={isSquareCutout(player.photo) ? "object-contain! object-bottom origin-bottom scale-[1.14]" : "object-top"}
             />
           ) : (
             <div className="cd-panel absolute inset-0 grid place-items-center overflow-hidden bg-crimson">

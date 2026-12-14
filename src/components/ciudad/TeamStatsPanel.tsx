@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { ClawFill, DuoImage } from "@/components/ciudad/parts";
-import { isBsnPhoto } from "@/lib/bsn-parse";
+import { isSquareCutout } from "@/lib/player-photo";
 import { Tx } from "@/components/ciudad/T";
 import type { StatKey, TeamLeader, TeamStats } from "@/lib/team-stats";
 
@@ -40,7 +40,7 @@ function LeaderCard({ leader }: { leader: TeamLeader }) {
             quality={60}
             className="absolute inset-0 bg-crimson"
             imgClassName={
-              isBsnPhoto(player.photo)
+              isSquareCutout(player.photo)
                 ? "object-contain! object-bottom pt-[12%]"
                 : "object-top"
             }

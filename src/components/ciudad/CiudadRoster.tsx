@@ -8,7 +8,7 @@ import { ArrowIcon } from "@/components/icons";
 import type { ArchPlayer } from "@/components/ciudad/cards";
 import { ClawFill, CiudadHeading } from "@/components/ciudad/parts";
 import { T, Tx } from "@/components/ciudad/T";
-import { isBsnPhoto } from "@/lib/bsn-parse";
+import { isSquareCutout } from "@/lib/player-photo";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 import type { Player } from "@/lib/types";
 
@@ -25,7 +25,7 @@ const fmt = (n: number | null | undefined) => (n == null ? "—" : n.toFixed(1))
 
 /** The featured player: big photo over their number, name, season averages, profile link. */
 function Spotlight({ player }: { player: RosterPlayer }) {
-  const bsn = isBsnPhoto(player.photo);
+  const bsn = isSquareCutout(player.photo);
   return (
     <div>
       <div className="relative aspect-[5/4] overflow-hidden bg-crimson lg:aspect-square">
@@ -105,7 +105,7 @@ function Spotlight({ player }: { player: RosterPlayer }) {
 
 /** Small screens: the tapped player's photo, averages and profile link, opened right under their row. */
 function RowPreview({ id, player }: { id: string; player: RosterPlayer }) {
-  const bsn = isBsnPhoto(player.photo);
+  const bsn = isSquareCutout(player.photo);
   return (
     <div id={id} className="cd-fade-in flex gap-4 bg-bone/10 px-3 pt-1 pb-4 lg:hidden">
       <div className="relative size-24 shrink-0 overflow-hidden bg-crimson">

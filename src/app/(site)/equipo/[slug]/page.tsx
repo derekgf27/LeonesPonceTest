@@ -8,7 +8,7 @@ import { ArrowIcon, BagIcon } from "@/components/icons";
 import { StoryCard } from "@/components/ciudad/cards";
 import { CiudadHeading, ClawFill, DuoImage } from "@/components/ciudad/parts";
 import { RichText } from "@/components/ui/RichText";
-import { isBsnPhoto } from "@/lib/bsn-parse";
+import { isSquareCutout } from "@/lib/player-photo";
 import { getPlayer, getPlayers, getPostsForPlayer, getSeasonState } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { SHARE_IMAGE } from "@/lib/share-image";
@@ -247,7 +247,7 @@ async function PlayerContent({
                     preload
                     sizes="(min-width: 1024px) 420px, 90vw"
                     quality={75}
-                    className={isBsnPhoto(player.photo) ? "object-contain object-bottom px-[12%] pt-[14%]" : "object-cover object-top"}
+                    className={isSquareCutout(player.photo) ? "object-contain object-bottom px-[12%] pt-[14%]" : "object-cover object-top"}
                   />
                 ) : (
                   <>
