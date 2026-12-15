@@ -517,6 +517,25 @@ export async function deleteSponsor(form: FormData) {
   return done("auspiciadores", "Auspiciador borrado.");
 }
 
+/* ---------- historia (admins): banners photo ---------- */
+
+export async function saveBannersPhoto(_prev: FormState, form: FormData): Promise<FormState> {
+  const remove = form.get("remove") === "on";
+  try {
+    const { client, user } = await writer({ admin: true });
+    const photo = remove ? null : await uploadImage(client, form.get("photo"));
+    if (!remove && !photo) return { error: "Escoge una foto, o marca “Quitar la foto”." };
+    await client.createIfNotExists({ _id: "history", _type: "history" });
+    const patch = client.patch("history");
+    await (photo ? patch.set({ bannersPhoto: { _type: "image", asset: photo } }) : patch.unset(["bannersPhoto"])).commit();
+    await logActivity(user, photo ? "Cambió la foto de las banderas" : "Quitó la foto de las banderas");
+  } catch (e) {
+    return fail(e);
+  }
+  updateTag("history");
+  return done("historia", remove ? "Foto de las banderas quitada." : "Foto de las banderas actualizada.");
+}
+
 /* ---------- announcement ---------- */
 
 export async function saveAnnouncement(_prev: FormState, form: FormData): Promise<FormState> {

@@ -4,6 +4,7 @@
  * React Server Component chunks (`self.__next_f.push([1,"…"])`); we join those
  * chunks and read the JSON objects we need. No network here, so it's testable.
  */
+import { fixPlaceName } from "@/lib/place-names";
 import type { PlayerCareer } from "@/lib/types";
 
 /** Joins the page's RSC chunks into one string of (mostly JSON) text. */
@@ -468,7 +469,7 @@ export function parseBsnGame(html: string): BsnGame | null {
     id,
     date: when.toISOString(),
     final: m.status === "COMPLETE" || m.uiState === "final",
-    venue: m.venue?.name || null,
+    venue: fixPlaceName(m.venue?.name || null),
     overtime: periods.map((p) => (p.periodType ?? "REGULAR") !== "REGULAR"),
     home,
     visitor,
@@ -689,7 +690,7 @@ export function parseBsnSchedule(json: unknown): BsnScheduleGame[] {
       final,
       home,
       visitor,
-      venue: m.venue?.name || null,
+      venue: fixPlaceName(m.venue?.name || null),
       broadcast: bsnBroadcast(m.broadcastPlatforms),
       phase: bsnPhase(m.isFinals, m.series?.name, m.gameNumber),
     });

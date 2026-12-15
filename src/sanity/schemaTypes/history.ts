@@ -7,6 +7,13 @@ export const history = defineType({
   fields: [
     defineField({ name: "intro", title: "Introducción", type: "text", rows: 3 }),
     defineField({
+      name: "bannersPhoto",
+      title: "Foto de las banderas",
+      description: "Una foto ancha de las banderas de campeonato en el Pachín. Sale arriba de las banderas en /historia.",
+      type: "image",
+      options: { hotspot: true },
+    }),
+    defineField({
       name: "championships",
       title: "Años de campeonato",
       type: "array",

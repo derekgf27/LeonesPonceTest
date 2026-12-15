@@ -22,7 +22,9 @@ export function teamFor(code: string, nickname: string, teams: Team[]): Team {
 /**
  * The season's games: BSN's schedule (every game, playoffs included, with final scores and box scores)
  * merged with the games entered in the Panel. A Panel game matched to a BSN game keeps its id, tickets,
- * broadcast and recap; BSN supplies the date, score and box score. Panel games BSN doesn't have yet stay as they are.
+ * broadcast and recap; BSN supplies the date, score and box score. Panel games BSN doesn't have yet stay as they are,
+ * unless they already have a final score: a played game BSN doesn't list is a Panel typo (usually the wrong date)
+ * and would show the game twice.
  * Only the latest season is returned (the newest year either source has games in), so last season stays
  * on the calendar through the offseason until next season's schedule appears.
  */
@@ -67,6 +69,6 @@ export function mergeSeasonGames(panel: Game[], bsn: BsnScheduleGame[], teams: T
       };
     });
 
-  const rest = ours.filter((g) => !used.has(g.id));
+  const rest = ours.filter((g) => !used.has(g.id) && (g.leonesScore == null || g.opponentScore == null));
   return [...merged, ...rest].sort((a, b) => a.date.localeCompare(b.date));
 }

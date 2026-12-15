@@ -14,7 +14,15 @@ const ALIASES: Record<string, string> = {
   "antonio morales": "jose morales",
   "edwin rodriguez batis": "edwin rodriguez",
   "javier antonio colon": "javier colon",
+  "javier antonio colon rodriguez": "javier colon",
+  // Shown on the site as "Toñito Colón" (his nickname and last name).
+  "tonito colon": "javier colon",
   "keenen jourdon": "keenan jourdon",
+  // The records list uses his given name (club bio: Roberto José "Bobby Joe" Hatton Negrón).
+  "roberto jose hatton": "bobby joe hatton",
+  "roberto jose hatton negron": "bobby joe hatton",
+  // Juan "Pachín" Vicéns, written without the quotes (as on the auditorium).
+  "juan pachin vicens": "juan vicens",
 };
 
 /** Different players whose names only differ by nickname: the nickname stays in their key. */

@@ -8,7 +8,7 @@ import { CloseIcon, MenuIcon } from "@/components/icons";
 /** Phone and tablet order: by task. Sections a person can't use are left out, and so are empty groups. */
 const GROUPS = [
   { title: "Publicar", keys: ["noticias", "anuncio", "media"] },
-  { title: "Equipo", keys: ["plantel"] },
+  { title: "Equipo", keys: ["plantel", "historia"] },
   { title: "Administración", keys: ["solicitudes", "juegos", "posiciones", "auspiciadores", "usuarios", "actividad", "configuracion"] },
   { title: "Cuenta", keys: ["cuenta"] },
 ];

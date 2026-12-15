@@ -20,6 +20,7 @@ const LINKS = [
     title: <Tx es="Fanáticos" en="Fans" />,
     items: [
       { href: "/noticias", label: <Tx es="Noticias" en="News" /> },
+      { href: "/boletos", label: <Tx es="Boletos" en="Tickets" /> },
     ],
   },
   {

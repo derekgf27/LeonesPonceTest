@@ -41,6 +41,9 @@ import {
   type PlayerStatLine,
   type TeamStats,
 } from "@/lib/team-stats";
+import { fixPlaceName } from "@/lib/place-names";
+import { RETIRED_NUMBERS } from "@/content/retired-numbers";
+import { sortRetired, type RetiredNumber } from "@/lib/retired-numbers";
 import { withMockStats } from "@/lib/stats-mock";
 import { client } from "@/sanity/client";
 import type {
@@ -271,7 +274,7 @@ export async function getSettings(): Promise<SiteSettings> {
     storeOpen: s.storeOpen === true,
     contactEmail: (s.contactEmail as string) ?? null,
     phone: pick("phone"),
-    address: pick("address"),
+    address: fixPlaceName(pick("address")),
     social: {
       facebook: (s.facebook as string) || defaultSettings.social.facebook,
       instagram: (s.instagram as string) || defaultSettings.social.instagram,
@@ -634,6 +637,8 @@ export interface History {
   championships: number[];
   eras: (HistoryEra & { image?: string | null })[];
   html: string | null;
+  /** The real banners hanging in the Pachín, uploaded in the Panel. */
+  bannersPhoto: string | null;
 }
 
 export async function getHistory(): Promise<History> {
@@ -645,17 +650,28 @@ export async function getHistory(): Promise<History> {
     championships,
     eras: historyEras,
     html: null,
+    bannersPhoto: null,
   };
   if (!client) return fallback;
   const h = await query<Partial<History> | null>(
-    `*[_id == "history"][0]{ intro, championships, "eras": eras[]{ years, title, text, "image": image.asset->url }, "html": legacyHtml }`,
+    `*[_id == "history"][0]{ intro, championships, "eras": eras[]{ years, title, text, "image": image.asset->url }, "html": legacyHtml, "bannersPhoto": bannersPhoto.asset->url }`,
   );
   return {
     intro: h?.intro ?? null,
     championships: h?.championships?.length ? h.championships : championships,
     eras: h?.eras?.length ? h.eras : historyEras,
     html: h?.html ?? null,
+    bannersPhoto: h?.bannersPhoto ?? null,
   };
+}
+
+/** Retired numbers for the Historia wall, in the order the club retired them (kept in code: src/content/retired-numbers.ts). */
+export async function getRetiredNumbers(): Promise<RetiredNumber[]> {
+  return sortRetired(RETIRED_NUMBERS);
+}
+
+export async function getRetiredNumber(number: string): Promise<RetiredNumber | null> {
+  return (await getRetiredNumbers()).find((r) => r.number === number) ?? null;
 }
 
 export async function getNow(): Promise<number> {

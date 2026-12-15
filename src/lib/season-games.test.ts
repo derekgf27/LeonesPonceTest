@@ -101,4 +101,11 @@ describe("mergeSeasonGames", () => {
     expect(mergeSeasonGames([old, panelGame], parseBsnSchedule(schedule), teams).some((g) => g.id === "old")).toBe(false);
     expect(mergeSeasonGames([old, panelGame], [], teams)).toHaveLength(2);
   });
+
+  it("drops a scored Panel game BSN doesn't have (a wrong date would show it twice), keeps upcoming ones", () => {
+    const typo = { ...panelGame, id: "typo", date: "2026-03-27T00:00:00.000Z", leonesScore: 89, opponentScore: 85 };
+    const later = { ...panelGame, id: "later", date: "2026-09-01T00:00:00.000Z" };
+    const ids = mergeSeasonGames([panelGame, typo, later], parseBsnSchedule(schedule), teams).map((g) => g.id);
+    expect(ids).toEqual([`bsn-${ID2}`, "game-1", "later"]);
+  });
 });

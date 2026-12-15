@@ -19,6 +19,7 @@ import { PanelAlert } from "@/components/panel/Alert";
 import { PanelHeader } from "@/components/panel/PanelHeader";
 import {
   AnnouncementForm,
+  BannersPhotoForm,
   SiteSettingsForm,
   ChangeOwnPasswordForm,
   CreateAccountForm,
@@ -41,6 +42,7 @@ import { SPONSOR_INTERESTS } from "@/lib/inquiries";
 import { blocksToPlainText, isoToPrLocal } from "@/lib/panel/format";
 import {
   countNewInquiries,
+  getPanelBannersPhoto,
   getPanelGame,
   getPanelPlayer,
   getPanelPost,
@@ -74,6 +76,7 @@ const SECTIONS = [
   ["juegos", "Juegos"],
   ["posiciones", "Posiciones"],
   ["plantel", "Roster"],
+  ["historia", "Historia"],
   ["auspiciadores", "Auspiciadores"],
   ["solicitudes", "Solicitudes"],
   ["anuncio", "Anuncio"],
@@ -84,8 +87,8 @@ const SECTIONS = [
   ["cuenta", "Mi cuenta"],
 ] as const;
 // Games and standings (both come from BSN, so there is little to edit), sponsors (contracts), inquiries (people's
-// contact details, sales leads) and the activity log are for admins.
-const ADMIN_ONLY = new Set<string>(["juegos", "posiciones", "auspiciadores", "solicitudes", "usuarios", "actividad", "configuracion"]);
+// contact details, sales leads), Historia (the banners photo) and the activity log are for admins.
+const ADMIN_ONLY = new Set<string>(["historia", "juegos", "posiciones", "auspiciadores", "solicitudes", "usuarios", "actividad", "configuracion"]);
 
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("es-PR", { timeZone: "America/Puerto_Rico", ...opts }).format(new Date(iso)).replace(/[  ]/g, " ");
@@ -172,6 +175,8 @@ async function Panel({ searchParams }: { searchParams: Promise<Search> }) {
           <StandingsSection />
         ) : section === "plantel" ? (
           <RosterSection sp={sp} />
+        ) : section === "historia" ? (
+          <HistorySection />
         ) : section === "auspiciadores" ? (
           <SponsorsSection sp={sp} />
         ) : section === "solicitudes" ? (
@@ -611,6 +616,23 @@ async function RosterSection({ sp }: { sp: Search }) {
         ))}
         {players.length === 0 ? <li className="py-8 text-center text-ink/70">No hay jugadores todavía.</li> : null}
       </ul>
+    </>
+  );
+}
+
+/* ---------- Historia ---------- */
+
+async function HistorySection() {
+  const bannersPhoto = await getPanelBannersPhoto();
+  return (
+    <>
+      <SectionTitle>Historia</SectionTitle>
+
+      <section aria-labelledby="banderas-title">
+        <h2 id="banderas-title" className="mb-2 font-wordmark text-2xl uppercase">Foto de las banderas</h2>
+        <p className="mb-5 max-w-2xl text-sm text-ink/80">Sale de fondo arriba de las banderas de campeón en /historia.</p>
+        <BannersPhotoForm photoUrl={bannersPhoto} />
+      </section>
     </>
   );
 }

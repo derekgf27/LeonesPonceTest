@@ -4,16 +4,9 @@ import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 import { MotionConfig, motion, type Variants } from "motion/react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { ChampionBanner } from "@/components/ciudad/RetiredBanner";
 import { bannerSway, rafterKeyTarget } from "@/lib/ciudad";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
-
-function Star({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden className={className}>
-      <path fill="currentColor" d="m12 2 2.9 6.6 7.1.6-5.4 4.7 1.6 7.1L12 17.3 5.8 21l1.6-7.1L2 9.2l7.1-.6L12 2Z" />
-    </svg>
-  );
-}
 
 const BANNER: Variants = {
   hidden: { y: "-115%", rotate: 0 },
@@ -29,6 +22,17 @@ const BANNER: Variants = {
     };
   },
 };
+
+/** The rafter: two ink rules and a hatch of joists. */
+function Beam({ className }: { className?: string }) {
+  return (
+    <div aria-hidden className={clsx("h-6", className)}>
+      <div className="h-[3px] bg-ink" />
+      <div className="mt-[3px] h-px bg-ink" />
+      <div className="mt-1 h-3 bg-[repeating-linear-gradient(90deg,var(--color-ink)_0_2px,transparent_2px_22px)] opacity-60" />
+    </div>
+  );
+}
 
 export type ChampionshipDetail = {
   year: number;
@@ -75,22 +79,19 @@ export function ChampionshipRafter({ years, details }: { years: number[]; detail
         aria-label={interactive ? undefined : t.ciudad.bannersLabel}
         className="scrollbar-hide relative -mx-5 overflow-x-auto overflow-y-hidden px-5 sm:-mx-8 sm:px-8 lg:mx-0 lg:overflow-visible lg:px-0"
       >
-        <div className="relative min-w-max pt-6 lg:min-w-0">
-          {/* Rafter beam */}
-          <div aria-hidden className="absolute inset-x-0 top-0 h-6">
-            <div className="h-[3px] bg-ink" />
-            <div className="mt-[3px] h-px bg-ink" />
-            <div className="mt-1 h-3 bg-[repeating-linear-gradient(90deg,var(--color-ink)_0_2px,transparent_2px_22px)] opacity-60" />
-          </div>
+        <div className="relative min-w-max pt-6 lg:min-w-0 lg:pt-0">
+          {/* Rafter beam (phones and tablets: one row; desktop: each row draws its own, see Beam below) */}
+          <Beam className="absolute inset-x-0 top-0 lg:hidden" />
 
           <MotionConfig reducedMotion="user">
             <motion.ol
               role={interactive ? "tablist" : undefined}
               aria-label={interactive ? t.ciudad.bannersLabel : undefined}
-              className="relative flex justify-between gap-3 overflow-hidden pt-1 pb-6 lg:gap-2"
+              className="relative -mx-2 flex gap-3 overflow-hidden px-2 pt-1 pb-6 sm:gap-4 lg:grid lg:grid-cols-7 lg:gap-x-5 lg:gap-y-8 lg:pt-0"
               initial="hidden"
               whileInView="shown"
-              viewport={{ once: true, amount: 0.3 }}
+              // "some" + margin: the phone row is far wider than the screen, so an area ratio would never trigger.
+              viewport={{ once: true, amount: "some", margin: "0px 0px -20% 0px" }}
             >
               {years.map((y, i) => {
                 const active = interactive && i === selected;
@@ -101,52 +102,50 @@ export function ChampionshipRafter({ years, details }: { years: number[]; detail
                       <span className="w-px bg-ink" />
                       <span className="w-px bg-ink" />
                     </span>
-                    <span
+                    <span className="sr-only">{t.ciudad.championYear} </span>
+                    <ChampionBanner
+                      year={y}
                       className={clsx(
-                        "cd-banner cd-dark flex aspect-[5/9] flex-col items-center px-1 pt-3 text-white transition duration-300",
-                        active ? "translate-y-2 bg-ink" : "bg-crimson",
+                        "transition duration-300",
+                        active && "translate-y-2 ring-[3px] ring-ink ring-offset-[3px] ring-offset-bone",
                         interactive && !active && "group-hover:translate-y-1",
                       )}
-                    >
-                      <span aria-hidden className={clsx("h-1 w-full", active ? "bg-crimson" : "bg-ink")} />
-                      <Star className="mt-3 size-4 text-gold" />
-                      <span className="mt-2 font-heritage text-[0.75rem] tracking-[0.12em] uppercase">BSN</span>
-                      <span className="mt-auto mb-[38%] font-display text-[1.75rem] leading-none tracking-tight tabular-nums sm:text-[2rem]">
-                        <span className="sr-only">{t.ciudad.championYear} </span>
-                        {y}
-                      </span>
-                    </span>
+                    />
                   </>
                 );
                 return (
-                  <motion.li
-                    key={y}
-                    custom={i}
-                    variants={BANNER}
-                    role={interactive ? "presentation" : undefined}
-                    className="relative w-[4.5rem] shrink-0 origin-top sm:w-20 lg:w-auto lg:max-w-24 lg:flex-1"
-                  >
-                    {interactive ? (
-                      <button
-                        ref={(el) => {
-                          tabRefs.current[i] = el;
-                        }}
-                        type="button"
-                        role="tab"
-                        id={tabId(i)}
-                        aria-selected={active}
-                        aria-controls={panelId}
-                        tabIndex={active ? 0 : -1}
-                        onClick={() => setSelected(i)}
-                        onKeyDown={(e) => onKeyDown(e, i)}
-                        className="group block w-full cursor-pointer text-left focus-visible:outline-offset-4"
-                      >
-                        {banner}
-                      </button>
-                    ) : (
-                      banner
-                    )}
-                  </motion.li>
+                  <li key={y} role={interactive ? "presentation" : undefined} className="relative w-28 shrink-0 sm:w-32 lg:w-auto lg:pt-6">
+                    {/* Desktop (7 per row): a beam segment per banner, half the gap on each side, flush at the row ends. */}
+                    <Beam
+                      className={clsx(
+                        "absolute top-0 hidden lg:block",
+                        i % 7 === 0 ? "left-0" : "-left-2.5",
+                        i % 7 === 6 || i === years.length - 1 ? "right-0" : "-right-2.5",
+                      )}
+                    />
+                    <motion.div custom={i} variants={BANNER} className="origin-top">
+                      {interactive ? (
+                        <button
+                          ref={(el) => {
+                            tabRefs.current[i] = el;
+                          }}
+                          type="button"
+                          role="tab"
+                          id={tabId(i)}
+                          aria-selected={active}
+                          aria-controls={panelId}
+                          tabIndex={active ? 0 : -1}
+                          onClick={() => setSelected(i)}
+                          onKeyDown={(e) => onKeyDown(e, i)}
+                          className="group block w-full cursor-pointer text-left focus-visible:outline-offset-4"
+                        >
+                          {banner}
+                        </button>
+                      ) : (
+                        banner
+                      )}
+                    </motion.div>
+                  </li>
                 );
               })}
             </motion.ol>

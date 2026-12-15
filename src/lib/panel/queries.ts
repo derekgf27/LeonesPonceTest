@@ -229,6 +229,14 @@ export async function getPanelSponsor(id: string) {
   return client.fetch<PanelSponsor | null>(`*[_type == "sponsor" && _id == $id][0]${SPONSOR_FIELDS}`, { id });
 }
 
+/* ---------- historia (admins) ---------- */
+
+export async function getPanelBannersPhoto() {
+  const client = getWriteClient();
+  if (!client) return null;
+  return client.fetch<string | null>(`*[_id == "history"][0].bannersPhoto.asset->url`);
+}
+
 /* ---------- settings + media ---------- */
 
 export async function getPanelSettings() {

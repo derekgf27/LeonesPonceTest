@@ -73,11 +73,11 @@ async function BoxScore({ params }: { params: PageProps<"/juegos/marcador/[gameI
         </h2>
         <div className="mx-auto mb-6 max-w-3xl">
           <Link
-            href="/"
+            href="/calendario"
             className="group inline-flex min-h-11 items-center gap-2 border-2 border-ink px-4 text-sm font-bold tracking-[0.14em] uppercase transition hover:bg-ink hover:text-bone"
           >
             <ArrowIcon className="size-4 rotate-180 transition group-hover:-translate-x-1" />
-            <Tx es="Volver al inicio" en="Back to home" />
+            <Tx es="Volver al calendario" en="Back to schedule" />
           </Link>
         </div>
         <div className="mx-auto max-w-3xl border-y-[3px] border-ink">

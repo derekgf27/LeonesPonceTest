@@ -12,6 +12,7 @@ import {
   login,
   resetAccountPassword,
   saveAnnouncement,
+  saveBannersPhoto,
   saveGame,
   savePlayer,
   savePost,
@@ -868,7 +869,42 @@ export function PlayerForm({ values }: { values: PlayerFormValues }) {
   );
 }
 
-/* ---------- sponsors ---------- */
+/* ---------- historia ---------- */
+
+export function BannersPhotoForm({ photoUrl }: { photoUrl: string | null }) {
+  const [state, action] = useActionState(saveBannersPhoto, INITIAL);
+  return (
+    <form action={action} className="grid gap-5">
+      <div className="relative aspect-[21/9] w-full max-w-xl overflow-hidden border-2 border-ink bg-[var(--cd-paper-deep)]">
+        {photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- staff-only preview
+          <img src={`${photoUrl}?w=1200`} alt="" className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <span className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-ink/70">
+            Sin foto: el sitio muestra solo las banderas dibujadas.
+          </span>
+        )}
+      </div>
+      <div>
+        <label htmlFor="banners-photo" className={labelCls}>{photoUrl ? "Cambiar foto" : "Foto"}</label>
+        <input id="banners-photo" name="photo" type="file" accept="image/*" className={fileCls} />
+        <p className="mt-1.5 text-sm text-ink/75">
+          Una foto ancha (horizontal) de las banderas de campeonato colgadas en el Pachín. Usa una foto del equipo, no de internet.
+        </p>
+      </div>
+      {photoUrl ? (
+        <label className="flex min-h-11 items-center gap-3">
+          <input type="checkbox" name="remove" className="size-5 accent-crimson" />
+          <span className="font-semibold">Quitar la foto</span>
+        </label>
+      ) : null}
+      <ErrorNote error={state.error} />
+      <div>
+        <SubmitButton>Guardar foto</SubmitButton>
+      </div>
+    </form>
+  );
+}
 
 export type SponsorFormValues = {
   id: string;

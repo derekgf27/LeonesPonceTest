@@ -17,7 +17,7 @@ function Source() {
 export function RunnerUpFinals({ titles }: { titles: number }) {
   const total = titles + runnerUpFinals.length;
   return (
-    <section aria-labelledby="finales-title" className="container-x pb-14 sm:pb-20 lg:pb-28">
+    <section id="finales" aria-labelledby="finales-title" className="container-x scroll-mt-24 pb-14 sm:pb-20 lg:scroll-mt-32 lg:pb-28">
       <CiudadHeading
         id="finales-title"
         kicker={<Tx es="Finales" en="Finals" />}
@@ -46,7 +46,7 @@ export function RunnerUpFinals({ titles }: { titles: number }) {
 /** Career leaders (points, rebounds, assists) and the franchise in numbers. */
 export function FranchiseLeaders() {
   return (
-    <section aria-labelledby="lideres-title" className="container-x pb-14 sm:pb-20 lg:pb-28">
+    <section id="records" aria-labelledby="lideres-title" className="container-x scroll-mt-24 pb-14 sm:pb-20 lg:scroll-mt-32 lg:pb-28">
       <CiudadHeading
         id="lideres-title"
         kicker={<Tx es="Récords" en="Records" />}

@@ -534,8 +534,9 @@ function GameRow({ game, upcoming }: { game: Game; upcoming: boolean }) {
           {[game.phase, game.venue, game.broadcast].filter(Boolean).join(" · ")}
         </p>
       </div>
+      {/* Phones: the score gets its own line, so a row without a box score link doesn't squeeze the text. */}
       {played ? (
-        <div className="flex items-center gap-3">
+        <div className="flex w-full items-center gap-3 sm:w-auto">
           <span
             className={clsx(
               "grid size-10 place-items-center border-[3px] font-display text-xl",
@@ -568,7 +569,7 @@ function GameRow({ game, upcoming }: { game: Game; upcoming: boolean }) {
           )}
         </div>
       ) : (
-        <div className="flex items-center gap-4">
+        <div className="flex w-full items-center gap-4 sm:w-auto">
           <p className="font-semibold tabular-nums">{fmtTime(locale, game.date)}</p>
           {upcoming && game.home && (
             <Link

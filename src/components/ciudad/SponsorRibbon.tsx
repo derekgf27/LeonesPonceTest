@@ -4,9 +4,7 @@ import clsx from "clsx";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
-  Suspense,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -19,19 +17,29 @@ const MIN_LOOP_ITEMS = 8;
 const COLLAPSE_EVENT = "leones-sponsors-collapsed";
 
 /**
- * In memory only: sponsors open on every page (sponsor visibility). Collapsing hides
- * them for the current page; any navigation or reload opens them again.
+ * Remembered for the browser tab (sessionStorage): once hidden, the sponsors stay hidden on every
+ * page of the visit, even after a full page load; a new visit (new tab or window) shows them again.
  */
-let collapsedNow = false;
+const STORAGE_KEY = "leones-sponsors-collapsed";
+let collapsedNow: boolean | null = null;
 
 function subscribeCollapsed(onChange: () => void) {
   window.addEventListener(COLLAPSE_EVENT, onChange);
   return () => window.removeEventListener(COLLAPSE_EVENT, onChange);
 }
 
-const readCollapsed = () => collapsedNow;
+function readCollapsed() {
+  if (collapsedNow == null) {
+    try {
+      collapsedNow = sessionStorage.getItem(STORAGE_KEY) === "1";
+    } catch {
+      collapsedNow = false;
+    }
+  }
+  return collapsedNow;
+}
 
-/** Expanded on the server, on hydration and on every page load. */
+/** Expanded on the server and during hydration; the tab's saved choice applies right after. */
 function useRibbonCollapsed() {
   const collapsed = useSyncExternalStore(
     subscribeCollapsed,
@@ -40,6 +48,12 @@ function useRibbonCollapsed() {
   );
   function setCollapsed(next: boolean) {
     collapsedNow = next;
+    try {
+      if (next) sessionStorage.setItem(STORAGE_KEY, "1");
+      else sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // storage blocked: the choice still holds until the next full page load
+    }
     window.dispatchEvent(new Event(COLLAPSE_EVENT));
     // keep keyboard focus on the control that replaces the one just pressed
     requestAnimationFrame(() =>
@@ -49,23 +63,6 @@ function useRibbonCollapsed() {
     );
   }
   return [collapsed, setCollapsed] as const;
-}
-
-/** Re-opens the ribbon whenever the route changes. Isolated in Suspense because usePathname suspends on routes with unknown params. */
-let lastPathname: string | null = null;
-
-function ReopenOnNavigate() {
-  const pathname = usePathname();
-  useEffect(() => {
-    // Compare with the last page seen (module-level), so remounting this component never counts as navigation.
-    const navigated = lastPathname !== null && lastPathname !== pathname;
-    lastPathname = pathname;
-    if (navigated && collapsedNow) {
-      collapsedNow = false;
-      window.dispatchEvent(new Event(COLLAPSE_EVENT));
-    }
-  }, [pathname]);
-  return null;
 }
 
 /**
@@ -141,15 +138,9 @@ export function SponsorRibbon({ sponsors }: { sponsors: Sponsor[] }) {
   const [collapsed, setCollapsed] = useRibbonCollapsed();
   const scrollHidden = useHideOnScroll();
   if (!sponsors.length) return null;
-  const reopen = (
-    <Suspense fallback={null}>
-      <ReopenOnNavigate />
-    </Suspense>
-  );
   if (collapsed) {
     return (
       <>
-        {reopen}
         <aside
           data-ciudad-ribbon
           data-collapsed
@@ -179,7 +170,6 @@ export function SponsorRibbon({ sponsors }: { sponsors: Sponsor[] }) {
 
   return (
     <>
-      {reopen}
       <aside
         data-ciudad-ribbon
         data-scroll-hidden={scrollHidden || undefined}

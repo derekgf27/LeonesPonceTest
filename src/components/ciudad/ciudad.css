@@ -77,6 +77,35 @@
 
 /* Component rules live in a layer so Tailwind utilities (absolute, inset-*, …) still win. */
 @layer components {
+  /* Metallic gold for retired numbers: light bands and a dark core, like polished brass, not flat yellow. */
+  .cd-gold {
+    color: #c9962b;
+  }
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    .cd-gold {
+      background-image: linear-gradient(
+        172deg,
+        #fff4c4 0%,
+        #f3d27a 16%,
+        #d3a136 34%,
+        #8f6114 50%,
+        #b98527 58%,
+        #f0cd72 72%,
+        #fff0bb 80%,
+        #c08a26 100%
+      );
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+  }
+  @media (forced-colors: active) {
+    .cd-gold {
+      background: none;
+      color: CanvasText;
+    }
+  }
+
   /* Hairline rules */
   .cd-rule-double {
     border-top: 3px solid var(--cd-rule);
@@ -166,11 +195,6 @@
     to {
       transform: none;
     }
-  }
-
-  /* Banners hang from the rafter line */
-  .cd-banner {
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
   }
 
   /* Sponsor ribbon marquee */
